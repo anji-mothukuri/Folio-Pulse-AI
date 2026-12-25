@@ -3,6 +3,7 @@
 @inject IJSRuntime JS
 @inject IPortfolioReviewOrchestrator PortfolioReviewOrchestrator
 @inject IPortfolioChatService PortfolioChatService
+@implements IDisposable
 
 <PageTitle>FolioPulse.AI Command Center</PageTitle>
 
@@ -16,9 +17,8 @@
             </div>
         </div>
         <div class="topbar-actions">
-            <span class="market-open"><i></i> Market open</span>
-            <button class="icon-button" type="button" aria-label="Notifications">◎</button>
-            <div class="avatar">AK</div>
+            <span class="market-open @(IsIstMarketOpen ? "is-open" : "is-closed")"><i></i> @(IsIstMarketOpen ? "Market open" : "Market closed")</span>
+            <div class="avatar" aria-label="FolioPulse profile">FP</div>
         </div>
     </header>
 
@@ -26,11 +26,10 @@
         <section class="hero-row">
             <div class="hero-main">
                 <p class="eyebrow">DAILY PORTFOLIO REVIEW</p>
-                <h1>Good morning, Arjun.</h1>
             </div>
             <div class="last-updated">
                 <span>Last updated</span>
-                <strong>@DateTime.Now.ToString("dd MMM yyyy, hh:mm tt")</strong>
+                <strong>@LastUpdated.ToString("hh:mm:ss tt")</strong>
             </div>
         </section>
 
@@ -39,9 +38,7 @@
                 <div class="panel-heading">
                     <div>
                         <p class="eyebrow">PORTFOLIO INPUT</p>
-                        <h2>Review setup</h2>
                     </div>
-                    <span class="holdings-count">@Holdings.Count holdings</span>
                 </div>
 
                 <div class="tabs">
@@ -299,12 +296,19 @@
     private string GuardrailStatus = "Idle";
     private PortfolioReviewResult? LatestReview;
     private string? ReviewError;
+    private DateTime LastUpdated = DateTime.Now;
+    private Timer? StatusTimer;
 
     protected override void OnInitialized()
     {
         Holdings = [];
         ActiveTab = "Presets";
         ResetPipeline();
+        StatusTimer = new Timer(_ =>
+        {
+            LastUpdated = DateTime.Now;
+            InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
     private decimal TotalValue => Holdings.Sum(h => h.Quantity * h.CurrentPrice);
@@ -703,6 +707,38 @@
         Copied = true;
         await Task.Delay(1200);
         Copied = false;
+    }
+
+    private bool IsIstMarketOpen
+    {
+        get
+        {
+            try
+            {
+                var ist = TimeZoneInfo.FindSystemTimeZoneById(
+                    OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata");
+                var nowIst = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, ist);
+                var time = nowIst.TimeOfDay;
+                var opening = new TimeSpan(9, 15, 0);
+                var closing = new TimeSpan(15, 30, 0);
+                return nowIst.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday &&
+                       time >= opening && time <= closing;
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                var nowIst = DateTime.UtcNow.AddHours(5.5);
+                var time = nowIst.TimeOfDay;
+                return nowIst.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday &&
+                       time >= new TimeSpan(9, 15, 0) &&
+                       time <= new TimeSpan(15, 30, 0);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        StatusTimer?.Dispose();
+        StatusTimer = null;
     }
 
     private static string FormatInr(decimal value)

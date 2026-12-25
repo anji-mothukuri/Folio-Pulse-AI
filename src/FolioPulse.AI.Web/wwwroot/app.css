@@ -98,17 +98,13 @@ button {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #52a66f;
-    box-shadow: 0 0 0 4px #e6f3ea;
+    background: #98a49f;
+    box-shadow: 0 0 0 4px #edf1ef;
 }
 
-.icon-button {
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: #fff;
-    color: #5d6c71;
+.market-open.is-open i {
+    background: #52a66f;
+    box-shadow: 0 0 0 4px #e6f3ea;
 }
 
 .avatar {
@@ -159,9 +155,10 @@ button {
 }
 
 .last-updated {
-    display: grid;
-    gap: 3px;
-    text-align: right;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
 }
 
 .last-updated span {
@@ -238,23 +235,12 @@ button {
 }
 
 .panel-heading {
-    height: 82px;
-    padding: 18px 20px;
+    height: 54px;
+    padding: 14px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
-}
-
-.panel-heading h2 {
-    margin: 0;
-    font-family: Georgia, serif;
-    font-size: 18px;
-}
-
-.holdings-count {
-    color: var(--muted);
-    font-size: 10px;
 }
 
 .tabs {
