@@ -1,6 +1,7 @@
 using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Agents.Specialists;
+using FolioPulse.AI.Core.Services;
 
 namespace FolioPulse.AI.Agents.Orchestration;
 
@@ -10,21 +11,48 @@ public sealed class PortfolioReviewOrchestrator : IPortfolioReviewOrchestrator
     private readonly ICioSummaryAgent _cio;
 
     public PortfolioReviewOrchestrator()
+        : this(
+            new IPortfolioTabAgent[]
+            {
+                new PortfolioReviewAgent(new PortfolioCalculator()),
+                new RebalanceAgent(new PortfolioCalculator()),
+                new AdditionalInvestmentAgent(new PortfolioCalculator()),
+                new LtcgReviewAgent(new PortfolioCalculator())
+            },
+            new CioSummaryAgent(new PortfolioCalculator()))
     {
-        _specialists =
-        [
-            new PortfolioReviewAgent(),
-            new RebalanceAgent(),
-            new AdditionalInvestmentAgent(),
-            new LtcgReviewAgent()
-        ];
-        _cio = new CioSummaryAgent();
+    }
+
+    public PortfolioReviewOrchestrator(IPortfolioCalculator calculator)
+        : this(
+            new IPortfolioTabAgent[]
+            {
+                new PortfolioReviewAgent(calculator),
+                new RebalanceAgent(calculator),
+                new AdditionalInvestmentAgent(calculator),
+                new LtcgReviewAgent(calculator)
+            },
+            new CioSummaryAgent(calculator))
+    {
+        ArgumentNullException.ThrowIfNull(calculator);
+    }
+
+    public PortfolioReviewOrchestrator(
+        IReadOnlyCollection<IPortfolioTabAgent> specialists,
+        ICioSummaryAgent cio)
+    {
+        ArgumentNullException.ThrowIfNull(specialists);
+        ArgumentNullException.ThrowIfNull(cio);
+
+        _specialists = specialists.ToArray();
+        _cio = cio;
     }
 
     public async Task<PortfolioReviewResult> RunAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
+        PortfolioReviewRequestValidator.Validate(request);
         cancellationToken.ThrowIfCancellationRequested();
         var tasks = _specialists.Select(agent =>
             agent.AnalyzeAsync(request, cancellationToken));

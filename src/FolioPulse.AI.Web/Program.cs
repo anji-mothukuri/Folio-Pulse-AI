@@ -1,6 +1,7 @@
 using FolioPulse.AI.Web.Components;
 using FolioPulse.AI.Agents.Orchestration;
 using FolioPulse.AI.Core.Interfaces;
+using FolioPulse.AI.Core.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddScoped<IPortfolioReviewOrchestrator, PortfolioReviewOrchestrator>();
+builder.Services.AddSingleton<IPortfolioCalculator, PortfolioCalculator>();
 
 var app = builder.Build();
 

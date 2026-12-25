@@ -26,3 +26,36 @@ public sealed record PortfolioReviewResult(
     AgentTabOutput AdditionalInvestments,
     AgentTabOutput LtcgReview,
     AgentTabOutput CioSummary);
+
+public sealed record HoldingAnalysis(
+    string Ticker,
+    string Sector,
+    decimal MarketValue,
+    decimal WeightPct,
+    int HoldingDays,
+    string TaxBucket,
+    int DaysToLtcg,
+    bool IsNearLtcg);
+
+public sealed record SectorAnalysis(
+    string Sector,
+    decimal MarketValue,
+    decimal WeightPct,
+    bool IsOverLimit);
+
+public sealed record StockConcentrationAnalysis(
+    string Ticker,
+    decimal WeightPct,
+    bool IsOverLimit,
+    string Recommendation);
+
+public sealed record DeterministicAnalysisResult(
+    decimal TotalMarketValue,
+    decimal HarvestableLoss,
+    HoldingAnalysis LargestPosition,
+    IReadOnlyList<HoldingAnalysis> Holdings,
+    IReadOnlyList<SectorAnalysis> Sectors,
+    IReadOnlyList<StockConcentrationAnalysis> StockConcentration,
+    int StcgCount,
+    int LtcgCount,
+    int NearLtcgCount);

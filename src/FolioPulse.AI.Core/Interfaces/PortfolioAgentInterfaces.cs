@@ -24,3 +24,12 @@ public interface IPortfolioReviewOrchestrator
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default);
 }
+
+public interface IPortfolioCalculator
+{
+    DeterministicAnalysisResult Analyze(
+        PortfolioReviewRequest request,
+        DateOnly? asOfDate = null);
+
+    string FormatInr(decimal value);
+}

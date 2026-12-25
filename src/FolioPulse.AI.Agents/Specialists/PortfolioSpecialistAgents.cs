@@ -1,31 +1,44 @@
 using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
+using FolioPulse.AI.Core.Services;
 
 namespace FolioPulse.AI.Agents.Specialists;
 
-internal sealed class PortfolioReviewAgent : IPortfolioTabAgent
+public sealed class PortfolioReviewAgent : IPortfolioTabAgent
 {
+    private readonly IPortfolioCalculator _calculator;
+
+    public PortfolioReviewAgent()
+        : this(new PortfolioCalculator())
+    {
+    }
+
+    public PortfolioReviewAgent(IPortfolioCalculator calculator)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+    }
+
     public string TabName => "PortfolioReview";
 
     public Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
-        var total = request.Holdings.Sum(h => h.Quantity * h.CurrentPrice);
-        var largest = Largest(request);
-        var stcg = StcgCount(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        var analysis = _calculator.Analyze(request);
 
         IReadOnlyList<string> points =
         [
-            $"The portfolio contains {request.Holdings.Count} holdings valued at {FormatInr(total)}.",
-            $"The largest position is {largest.Ticker} at {largest.Weight.ToString("0.0")}%.",
+            $"The portfolio contains {request.Holdings.Count} holdings valued at {_calculator.FormatInr(analysis.TotalMarketValue)}.",
+            $"The largest position is {analysis.LargestPosition.Ticker} at {analysis.LargestPosition.WeightPct.ToString("0.0")}%.",
             $"The preferred model is {request.PortfolioModel.ToLowerInvariant()}.",
             $"The investment scope is {request.InvestmentScope}.",
-            $"{stcg} holding(s) are in the STCG bucket.",
-            $"{request.Holdings.Count - stcg} holding(s) are in the LTCG bucket.",
+            $"{analysis.StcgCount} holding(s) are in the STCG bucket.",
+            $"{analysis.LtcgCount} holding(s) are in the LTCG bucket.",
             $"The selected income-tax slab is {request.IncomeTaxSlab}.",
             $"The maximum stock weight is {request.MaxStockWeightPct.ToString("0")}%.",
             $"The maximum sector weight is {request.MaxSectorWeightPct.ToString("0")}%.",
+            $"{analysis.Sectors.Count(s => s.IsOverLimit)} sector(s) exceed the selected sector-weight limit.",
             "All conclusions are educational and require independent verification."
         ];
         return Task.FromResult(new AgentTabOutput(TabName, points));
@@ -47,6 +60,19 @@ internal sealed class PortfolioReviewAgent : IPortfolioTabAgent
         return request.Holdings.Count(h => today.DayNumber - h.BuyDate.DayNumber < 365);
     }
 
+    internal static int SectorOverLimit(PortfolioReviewRequest request)
+    {
+        var total = request.Holdings.Sum(h => h.Quantity * h.CurrentPrice);
+        if (total <= 0m)
+            return 0;
+
+        return request.Holdings
+            .GroupBy(h => h.Sector, StringComparer.OrdinalIgnoreCase)
+            .Count(group =>
+                group.Sum(h => h.Quantity * h.CurrentPrice) / total * 100m >
+                request.MaxSectorWeightPct);
+    }
+
     internal static string FormatInr(decimal value)
     {
         if (value >= 100000m)
@@ -56,18 +82,29 @@ internal sealed class PortfolioReviewAgent : IPortfolioTabAgent
     }
 }
 
-internal sealed class RebalanceAgent : IPortfolioTabAgent
+public sealed class RebalanceAgent : IPortfolioTabAgent
 {
+    private readonly IPortfolioCalculator _calculator;
+
+    public RebalanceAgent()
+        : this(new PortfolioCalculator())
+    {
+    }
+
+    public RebalanceAgent(IPortfolioCalculator calculator)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+    }
+
     public string TabName => "Rebalance";
 
     public Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
-        var candidates = request.Holdings.Count(h =>
-            h.Quantity * h.CurrentPrice /
-            Math.Max(request.Holdings.Sum(x => x.Quantity * x.CurrentPrice), 1m) * 100m >
-            request.MaxStockWeightPct);
+        cancellationToken.ThrowIfCancellationRequested();
+        var analysis = _calculator.Analyze(request);
+        var candidates = analysis.StockConcentration.Count(h => h.IsOverLimit);
 
         IReadOnlyList<string> points =
         [
@@ -86,14 +123,28 @@ internal sealed class RebalanceAgent : IPortfolioTabAgent
     }
 }
 
-internal sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
+public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
 {
+    private readonly IPortfolioCalculator _calculator;
+
+    public AdditionalInvestmentAgent()
+        : this(new PortfolioCalculator())
+    {
+    }
+
+    public AdditionalInvestmentAgent(IPortfolioCalculator calculator)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+    }
+
     public string TabName => "AdditionalInvestments";
 
     public Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var analysis = _calculator.Analyze(request);
         IReadOnlyList<string> points =
         [
             $"Screen additional ideas only within {request.InvestmentScope}.",
@@ -103,6 +154,7 @@ internal sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
             "Check whether a candidate would exceed the stock concentration limit.",
             $"Use the {request.MaxStockWeightPct.ToString("0")}% stock cap as a guardrail.",
             $"Keep sector allocations below the {request.MaxSectorWeightPct.ToString("0")}% limit.",
+            $"{analysis.Sectors.Count(s => s.IsOverLimit)} existing sector(s) already require correction.",
             "Prefer staged investments rather than one concentrated entry.",
             "Review liquidity and trading volume for shortlisted companies.",
             "Present proposals as educational and do not guarantee returns."
@@ -111,26 +163,34 @@ internal sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
     }
 }
 
-internal sealed class LtcgReviewAgent : IPortfolioTabAgent
+public sealed class LtcgReviewAgent : IPortfolioTabAgent
 {
+    private readonly IPortfolioCalculator _calculator;
+
+    public LtcgReviewAgent()
+        : this(new PortfolioCalculator())
+    {
+    }
+
+    public LtcgReviewAgent(IPortfolioCalculator calculator)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+    }
+
     public string TabName => "LtcgReview";
 
     public Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var near = request.Holdings.Count(h =>
-        {
-            var daysHeld = today.DayNumber - h.BuyDate.DayNumber;
-            return daysHeld is >= 335 and < 365;
-        });
+        cancellationToken.ThrowIfCancellationRequested();
+        var analysis = _calculator.Analyze(request);
 
         IReadOnlyList<string> points =
         [
-            $"{PortfolioReviewAgent.StcgCount(request)} holding(s) are in the STCG bucket.",
-            $"{request.Holdings.Count - PortfolioReviewAgent.StcgCount(request)} holding(s) are in the LTCG bucket.",
-            $"{near} holding(s) are within 30 days of the 365-day boundary.",
+            $"{analysis.StcgCount} holding(s) are in the STCG bucket.",
+            $"{analysis.LtcgCount} holding(s) are in the LTCG bucket.",
+            $"{analysis.NearLtcgCount} holding(s) are within 30 days of the 365-day boundary.",
             "Verify each buy date before calculating realized gains or losses.",
             $"Apply the selected {request.IncomeTaxSlab} only as a modeled liability range.",
             "Consider tax-loss harvesting separately from investment-quality decisions.",

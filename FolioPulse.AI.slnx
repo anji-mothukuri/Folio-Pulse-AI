@@ -4,4 +4,7 @@
     <Project Path="src/FolioPulse.AI.Agents/FolioPulse.AI.Agents.csproj" />
     <Project Path="src/FolioPulse.AI.Web/FolioPulse.AI.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FolioPulse.AI.UnitTests/FolioPulse.AI.UnitTests.csproj" />
+  </Folder>
 </Solution>

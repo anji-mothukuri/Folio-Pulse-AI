@@ -132,6 +132,10 @@
                     @(IsRunning ? "Running portfolio desk..." : "Run desk review")
                     <span>→</span>
                 </button>
+                @if (!string.IsNullOrWhiteSpace(ReviewError))
+                {
+                    <p class="review-error" role="alert">@ReviewError</p>
+                }
             </aside>
 
             <section class="results-panel">
@@ -313,6 +317,7 @@
     private string CsvMessage = "";
     private string GuardrailStatus = "Idle";
     private PortfolioReviewResult? LatestReview;
+    private string? ReviewError;
 
     protected override void OnInitialized()
     {
@@ -688,30 +693,51 @@
             return;
 
         IsRunning = true;
+        ReviewError = null;
         GuardrailStatus = "Idle";
         StateHasChanged();
 
-        var request = new PortfolioReviewRequest(
-            Holdings.Select(h => new PortfolioHolding(
-                h.Ticker,
-                h.Sector,
-                h.Quantity,
-                h.AvgBuyPrice,
-                h.CurrentPrice,
-                h.BuyDate)).ToList(),
-            StockCapPct,
-            MaxSectorPct,
-            PortfolioModel,
-            InvestmentScope,
-            ApplicableTaxRate);
+        try
+        {
+            var request = new PortfolioReviewRequest(
+                Holdings.Select(h => new PortfolioHolding(
+                    h.Ticker,
+                    h.Sector,
+                    h.Quantity,
+                    h.AvgBuyPrice,
+                    h.CurrentPrice,
+                    h.BuyDate)).ToList(),
+                StockCapPct,
+                MaxSectorPct,
+                PortfolioModel,
+                InvestmentScope,
+                ApplicableTaxRate);
 
-        LatestReview = await PortfolioReviewOrchestrator.RunAsync(request);
-        GuardrailStatus = "Completed";
-        IsRunning = false;
+            LatestReview = await PortfolioReviewOrchestrator.RunAsync(request);
+            GuardrailStatus = "Completed";
+        }
+        catch (OperationCanceledException)
+        {
+            ReviewError = "The portfolio review was cancelled.";
+        }
+        catch (ArgumentException exception)
+        {
+            ReviewError = exception.Message;
+        }
+        catch (Exception)
+        {
+            ReviewError = "One or more portfolio agents failed. Please review the input and try again.";
+        }
+        finally
+        {
+            IsRunning = false;
+        }
     }
 
     private void ResetPipeline()
     {
+        LatestReview = null;
+        ReviewError = null;
         GuardrailStatus = "Idle";
     }
 

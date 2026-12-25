@@ -1,26 +1,40 @@
 using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
+using FolioPulse.AI.Core.Services;
 
 namespace FolioPulse.AI.Agents.Specialists;
 
-internal sealed class CioSummaryAgent : ICioSummaryAgent
+public sealed class CioSummaryAgent : ICioSummaryAgent
 {
+    private readonly IPortfolioCalculator _calculator;
+
+    public CioSummaryAgent()
+        : this(new PortfolioCalculator())
+    {
+    }
+
+    public CioSummaryAgent(IPortfolioCalculator calculator)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+    }
+
     public Task<AgentTabOutput> ConsolidateAsync(
         PortfolioReviewRequest request,
         IReadOnlyList<AgentTabOutput> specialistOutputs,
         CancellationToken cancellationToken = default)
     {
-        var review = specialistOutputs.Single(o => o.TabName == "PortfolioReview");
+        cancellationToken.ThrowIfCancellationRequested();
         var rebalance = specialistOutputs.Single(o => o.TabName == "Rebalance");
         var investments = specialistOutputs.Single(o => o.TabName == "AdditionalInvestments");
         var ltcg = specialistOutputs.Single(o => o.TabName == "LtcgReview");
 
-        var largest = PortfolioReviewAgent.Largest(request);
+        var analysis = _calculator.Analyze(request);
+        var largest = analysis.LargestPosition;
         IReadOnlyList<string> points =
         [
             $"The {request.PortfolioModel.ToLowerInvariant()} portfolio spans {request.InvestmentScope}.",
-            $"The modeled portfolio value is {PortfolioReviewAgent.FormatInr(request.Holdings.Sum(h => h.Quantity * h.CurrentPrice))}.",
-            $"The largest position is {largest.Ticker} at {largest.Weight.ToString("0.0")}%.",
+            $"The modeled portfolio value is {_calculator.FormatInr(analysis.TotalMarketValue)}.",
+            $"The largest position is {largest.Ticker} at {largest.WeightPct.ToString("0.0")}%.",
             $"Protect stock weights from exceeding {request.MaxStockWeightPct.ToString("0")}%.",
             $"Protect sector weights from exceeding {request.MaxSectorWeightPct.ToString("0")}%.",
             rebalance.Points[0],
