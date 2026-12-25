@@ -31,7 +31,9 @@ public sealed class GroundedAgentChatService : IAgentChatService
             .AppendLine("Use only these verified facts. Do not calculate or invent portfolio values.")
             .AppendLine("Do not invent tickers, prices, tax rules, sectors, target allocations, or investment recommendations.")
             .AppendLine("Use educational language and never present a guaranteed return.")
-            .AppendLine($"Return at most {maxPointCount} concise bullet points.")
+            .AppendLine(maxPointCount == 20
+                ? "Return exactly 20 concise numbered or bulleted points."
+                : $"Return at most {maxPointCount} concise bullet points.")
             .AppendLine("Return one point per line with no numbering, no headings, and no extra text.")
             .AppendLine("Verified facts:")
             .AppendLine(verifiedFactsJson)
@@ -43,7 +45,8 @@ public sealed class GroundedAgentChatService : IAgentChatService
                 prompt,
                 cancellationToken: cancellationToken);
             var points = ParsePoints(response.Text, maxPointCount);
-            if (points.Count > 0)
+            if (points.Count > 0 &&
+                (maxPointCount != 20 || points.Count == 20))
                 return points;
         }
         catch (OperationCanceledException)

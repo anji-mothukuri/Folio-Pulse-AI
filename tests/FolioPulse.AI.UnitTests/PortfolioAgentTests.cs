@@ -77,7 +77,7 @@ TCS,IT,25,3920.00,3780.40,94510.00,2025-05-20
         Assert.Equal("AdditionalInvestments", result.AdditionalInvestments.TabName);
         Assert.Equal("LtcgReview", result.LtcgReview.TabName);
         Assert.Equal("CioSummary", result.CioSummary.TabName);
-        Assert.InRange(result.CioSummary.Points.Count, 1, 20);
+        Assert.Equal(20, result.CioSummary.Points.Count);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ TCS,IT,25,3920.00,3780.40,94510.00,2025-05-20
 
         var result = await agent.AnalyzeAsync(request);
 
-        Assert.Contains("1 holding(s) are within 30 days", result.Points[2]);
+        Assert.Contains(result.Points, point => point.Contains("Near-LTCG crossovers:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -101,7 +101,32 @@ TCS,IT,25,3920.00,3780.40,94510.00,2025-05-20
 
         var result = await agent.AnalyzeAsync(request);
 
-        Assert.Contains("2 holding(s)", result.Points[0]);
+        Assert.Contains(result.Points, point => point.StartsWith("Existing-capital drift analysis only;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AdditionalInvestmentAgentReturnsNoCashStateWhenCashIsZero()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var request = CreateRequest(today);
+        var agent = new AdditionalInvestmentAgent();
+
+        var result = await agent.AnalyzeAsync(request);
+
+        Assert.Contains("No cash available to deploy.", result.Points);
+        Assert.Contains("No additional-investment allocation is proposed.", result.Points);
+    }
+
+    [Fact]
+    public async Task RebalanceAgentReturnsNetZeroExistingCapitalBalance()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var request = CreateRequest(today);
+        var agent = new RebalanceAgent();
+
+        var result = await agent.AnalyzeAsync(request);
+
+        Assert.Contains(result.Points, point => point.StartsWith("Net-zero balance:", StringComparison.Ordinal));
     }
 
     [Fact]

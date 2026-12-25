@@ -14,7 +14,15 @@ public sealed record PortfolioReviewRequest(
     decimal MaxSectorWeightPct,
     string PortfolioModel,
     string InvestmentScope,
-    string IncomeTaxSlab);
+    string IncomeTaxSlab,
+    decimal AvailableCashForDeployment = 0m,
+    TargetAllocation? TargetAllocation = null);
+
+public sealed record TargetAllocation(
+    decimal LargeCapPct = 60m,
+    decimal MidCapPct = 20m,
+    decimal SmallCapPct = 10m,
+    decimal DebtAndGoldPct = 10m);
 
 public sealed record AgentTabOutput(
     string TabName,
