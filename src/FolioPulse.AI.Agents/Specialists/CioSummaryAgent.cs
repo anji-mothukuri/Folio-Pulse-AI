@@ -40,29 +40,21 @@ public sealed class CioSummaryAgent : ICioSummaryAgent
 
         var analysis = _calculator.Analyze(request);
         var largest = analysis.LargestPosition;
-        IReadOnlyList<string> points =
-        [
+        var points = new List<string>
+        {
             $"The {request.PortfolioModel.ToLowerInvariant()} portfolio spans {request.InvestmentScope}.",
             $"The modeled portfolio value is {_calculator.FormatInr(analysis.TotalMarketValue)}.",
             $"The largest position is {largest.Ticker} at {largest.WeightPct.ToString("0.0")}%.",
             $"Protect stock weights from exceeding {request.MaxStockWeightPct.ToString("0")}%.",
             $"Protect sector weights from exceeding {request.MaxSectorWeightPct.ToString("0")}%.",
-            rebalance.Points[0],
-            rebalance.Points[1],
-            rebalance.Points[2],
-            investments.Points[0],
-            investments.Points[1],
-            investments.Points[6],
-            ltcg.Points[0],
-            ltcg.Points[1],
-            ltcg.Points[2],
-            $"Use {request.IncomeTaxSlab} as the modeled income-tax context.",
-            "Separate tax optimization from the underlying investment quality decision.",
-            "Avoid concentration increases in sectors already near their limit.",
-            "Prefer staged trades and review transaction costs.",
-            "Escalate material tax or compliance decisions to a qualified professional.",
-            "Treat the complete summary as educational and not investment advice."
-        ];
+            $"Use {request.IncomeTaxSlab} as the modeled income-tax context."
+        };
+        points.AddRange(specialistOutputs
+            .SelectMany(output => output.Points)
+            .Where(point => !string.IsNullOrWhiteSpace(point))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+        points.Add("Treat the complete summary as educational and not investment advice.");
+        points = points.Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
         var generated = await _chatService.GeneratePointsAsync(
             "CIO Summary Agent",
             "Consolidate and review only the supplied specialist findings and verified Core facts. Resolve conflicts conservatively. Do not calculate or invent values.",

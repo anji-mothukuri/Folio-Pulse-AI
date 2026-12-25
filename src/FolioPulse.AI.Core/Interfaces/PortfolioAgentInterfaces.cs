@@ -42,7 +42,24 @@ public interface IAgentChatService
         string agentName,
         string roleInstruction,
         string verifiedFactsJson,
-        int expectedPointCount,
+        int maxPointCount,
         IReadOnlyList<string> deterministicFallback,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record CioChatResult(
+    string Response,
+    IReadOnlyList<PortfolioHolding>? Holdings = null);
+
+public interface IPortfolioChatService
+{
+    Task<CioChatResult> ProcessAsync(
+        string question,
+        IReadOnlyList<PortfolioHolding> currentHoldings,
+        decimal stockCapPct,
+        decimal sectorCapPct,
+        string portfolioModel,
+        string investmentScope,
+        string incomeTaxSlab,
         CancellationToken cancellationToken = default);
 }

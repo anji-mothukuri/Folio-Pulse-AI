@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inject IJSRuntime JS
 @inject IPortfolioReviewOrchestrator PortfolioReviewOrchestrator
+@inject IPortfolioChatService PortfolioChatService
 
 <PageTitle>FolioPulse.AI Command Center</PageTitle>
 
@@ -45,13 +46,12 @@
 
                 <div class="tabs">
                     <button type="button" class="@ActiveTabClass("Presets")" @onclick="@(() => ActiveTab = "Presets")">Portfolio setup</button>
-                    <button type="button" class="@ActiveTabClass("Grid")" @onclick="@(() => ActiveTab = "Grid")">Holdings</button>
                     <button type="button" class="@ActiveTabClass("CSV")" @onclick="@(() => ActiveTab = "CSV")">CSV upload</button>
                 </div>
 
                 @if (ActiveTab == "Presets")
                 {
-                    <div class="portfolio-builder">
+                    <div class="portfolio-builder" data-testid="preset-tax-harvest">
                         <label for="portfolio-model">Preferred model portfolio</label>
                         <select id="portfolio-model" data-testid="select-portfolio-model" @bind="PortfolioModel">
                             <option>Equity heavy</option>
@@ -93,25 +93,6 @@
                             <option value="35">35</option>
                             <option value="40">40</option>
                         </select>
-                    </div>
-                }
-                else if (ActiveTab == "Grid")
-                {
-                    <div class="holdings-grid">
-                        @foreach (var holding in Holdings)
-                        {
-                            <div class="holding-row">
-                                <input aria-label="Ticker" @bind="holding.Ticker" @bind:event="oninput" />
-                                <input aria-label="Sector" @bind="holding.Sector" @bind:event="oninput" />
-                                <input aria-label="Quantity" type="number" min="1" @bind="holding.Quantity" @bind:event="oninput" />
-                                <input aria-label="Average buy price" type="number" min="0" step="0.01" @bind="holding.AvgBuyPrice" @bind:event="oninput" />
-                                <input aria-label="Current price" type="number" min="0" step="0.01" @bind="holding.CurrentPrice" @bind:event="oninput" />
-                                <input aria-label="Buy date" type="date" value="@holding.BuyDate.ToString("yyyy-MM-dd")"
-                                       @onchange="@(args => ChangeBuyDate(holding, args))" />
-                                <button type="button" aria-label="Remove @holding.Ticker" @onclick="@(() => RemoveHolding(holding))">×</button>
-                            </div>
-                        }
-                        <button type="button" class="add-row" data-testid="grid-add-row" @onclick="AddHolding">+ Add holding</button>
                     </div>
                 }
                 else
@@ -321,7 +302,9 @@
 
     protected override void OnInitialized()
     {
-        ApplyTaxHarvestPreset();
+        Holdings = [];
+        ActiveTab = "Presets";
+        ResetPipeline();
     }
 
     private decimal TotalValue => Holdings.Sum(h => h.Quantity * h.CurrentPrice);
@@ -551,78 +534,6 @@
         : $"{string.Join(", ", NearLtcgHoldings.Select(h => h.Ticker))} within 30 days of the LTCG boundary.";
     private string GuardrailShield => GuardrailStatus == "Completed" ? "✓ Guardrails passed" : "Shield ready";
 
-    private void ApplyTaxHarvestPreset()
-    {
-        var today = DateTime.Today;
-        Holdings =
-        [
-            new Holding { Ticker = "RELIANCE", Sector = "Energy", Quantity = 40, AvgBuyPrice = 2580m, CurrentPrice = 2475m, BuyDate = ToDateOnly(today.AddDays(-420)) },
-            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 75, AvgBuyPrice = 1580m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-355)) },
-            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 30, AvgBuyPrice = 3900m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-280)) },
-            new Holding { Ticker = "INFY", Sector = "Technology", Quantity = 55, AvgBuyPrice = 1450m, CurrentPrice = 1525m, BuyDate = ToDateOnly(today.AddDays(-610)) },
-            new Holding { Ticker = "ICICIBANK", Sector = "Financial", Quantity = 60, AvgBuyPrice = 1100m, CurrentPrice = 1185m, BuyDate = ToDateOnly(today.AddDays(-190)) }
-        ];
-        ActiveTab = "Presets";
-        ResetPipeline();
-    }
-
-    private void ApplyItHeavyPreset()
-    {
-        var today = DateTime.Today;
-        Holdings =
-        [
-            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 80, AvgBuyPrice = 3600m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-550)) },
-            new Holding { Ticker = "INFY", Sector = "Technology", Quantity = 110, AvgBuyPrice = 1400m, CurrentPrice = 1525m, BuyDate = ToDateOnly(today.AddDays(-400)) },
-            new Holding { Ticker = "WIPRO", Sector = "Technology", Quantity = 100, AvgBuyPrice = 430m, CurrentPrice = 410m, BuyDate = ToDateOnly(today.AddDays(-300)) },
-            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 20, AvgBuyPrice = 1550m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-700)) }
-        ];
-        ActiveTab = "Presets";
-        ResetPipeline();
-    }
-
-    private void ApplyBalancedPreset()
-    {
-        var today = DateTime.Today;
-        Holdings =
-        [
-            new Holding { Ticker = "NIFTYBEES", Sector = "Diversified", Quantity = 300, AvgBuyPrice = 210m, CurrentPrice = 238m, BuyDate = ToDateOnly(today.AddDays(-500)) },
-            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 40, AvgBuyPrice = 1580m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-390)) },
-            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 25, AvgBuyPrice = 3650m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-220)) },
-            new Holding { Ticker = "RELIANCE", Sector = "Energy", Quantity = 30, AvgBuyPrice = 2500m, CurrentPrice = 2475m, BuyDate = ToDateOnly(today.AddDays(-180)) }
-        ];
-        ActiveTab = "Presets";
-        ResetPipeline();
-    }
-
-    private void AddHolding()
-    {
-        Holdings.Add(new Holding
-        {
-            Ticker = "NEW",
-            Sector = "Other",
-            Quantity = 1,
-            AvgBuyPrice = 100m,
-            CurrentPrice = 100m,
-            BuyDate = ToDateOnly(DateTime.Today.AddDays(-365))
-        });
-        ResetPipeline();
-    }
-
-    private void RemoveHolding(Holding holding)
-    {
-        Holdings.Remove(holding);
-        ResetPipeline();
-    }
-
-    private void ChangeBuyDate(Holding holding, ChangeEventArgs args)
-    {
-        if (DateOnly.TryParse(args.Value?.ToString(), out var buyDate))
-        {
-            holding.BuyDate = buyDate;
-            ResetPipeline();
-        }
-    }
-
     private async Task HandleCsvUpload(InputFileChangeEventArgs args)
     {
         var file = args.File;
@@ -637,48 +548,22 @@
             await using var stream = file.OpenReadStream(1024 * 1024);
             using var reader = new StreamReader(stream);
             var text = await reader.ReadToEndAsync();
-            var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var parsed = new List<Holding>();
-
-            foreach (var line in lines.Skip(1))
+            if (!BrokerCsvParser.TryParse(text, out var parsedHoldings, out var parseError))
             {
-                var cells = line.Split(',');
-                if (cells.Length < 6 ||
-                    !int.TryParse(cells[2].Trim(), out var quantity) ||
-                    quantity <= 0 ||
-                    !decimal.TryParse(cells[3].Trim(), System.Globalization.NumberStyles.Number,
-                        System.Globalization.CultureInfo.InvariantCulture, out var avgPrice) ||
-                    avgPrice < 0m ||
-                    !decimal.TryParse(cells[4].Trim(), System.Globalization.NumberStyles.Number,
-                        System.Globalization.CultureInfo.InvariantCulture, out var currentPrice) ||
-                    currentPrice < 0m ||
-                    !DateOnly.TryParseExact(cells[5].Trim(), "yyyy-MM-dd",
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.None, out var buyDate))
-                {
-                    CsvMessage = "The CSV contains a malformed row. Expected ticker, sector, quantity, avgPrice, currentPrice, buyDate (yyyy-MM-dd).";
-                    return;
-                }
-
-                parsed.Add(new Holding
-                {
-                    Ticker = cells[0].Trim(),
-                    Sector = cells[1].Trim(),
-                    Quantity = quantity,
-                    AvgBuyPrice = avgPrice,
-                    CurrentPrice = currentPrice,
-                    BuyDate = buyDate
-                });
-            }
-
-            if (parsed.Count == 0)
-            {
-                CsvMessage = "The CSV does not contain any holdings.";
+                CsvMessage = parseError;
                 return;
             }
 
-            Holdings = parsed;
-            CsvMessage = $"Loaded {parsed.Count} holding(s) successfully.";
+            Holdings = parsedHoldings.Select(h => new Holding
+            {
+                Ticker = h.Ticker,
+                Sector = h.Sector,
+                Quantity = h.Quantity,
+                AvgBuyPrice = h.AverageBuyPrice,
+                CurrentPrice = h.CurrentPrice,
+                BuyDate = h.BuyDate
+            }).ToList();
+            CsvMessage = $"Loaded {Holdings.Count} holding(s) successfully.";
             ResetPipeline();
         }
         catch (Exception)
@@ -755,44 +640,60 @@
             await AskCio();
     }
 
-    private Task AskCio()
+    private async Task AskCio()
     {
         if (string.IsNullOrWhiteSpace(CioQuestion))
         {
             CioResponse = "Please enter a question about the current portfolio.";
-            return Task.CompletedTask;
+            return;
         }
 
         var question = CioQuestion.Trim();
-        var tickerMention = Holdings.FirstOrDefault(h =>
-            question.Contains(h.Ticker, StringComparison.OrdinalIgnoreCase));
+        var currentHoldings = Holdings.Select(h => new PortfolioHolding(
+            h.Ticker,
+            h.Sector,
+            h.Quantity,
+            h.AvgBuyPrice,
+            h.CurrentPrice,
+            h.BuyDate)).ToList();
 
-        if (tickerMention is null)
+        try
         {
-            var words = question.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var externalTicker = words.FirstOrDefault(w =>
-                w is "TATAMOTORS" or "TATA" or "SBIN" or "ZOMATO");
-            CioResponse = externalTicker is not null
-                ? $"I cannot speculate on {externalTicker}; it is outside the current verified portfolio and ticker allowlist."
-                : "I can answer only from the current verified portfolio facts. Please ask about a holding ticker, concentration, or tax bucket.";
+            var result = await PortfolioChatService.ProcessAsync(
+                question,
+                currentHoldings,
+                StockCapPct,
+                MaxSectorPct,
+                PortfolioModel,
+                InvestmentScope,
+                ApplicableTaxRate);
+            CioResponse = result.Response;
+
+            if (result.Holdings is { Count: > 0 })
+            {
+                Holdings = result.Holdings.Select(h => new Holding
+                {
+                    Ticker = h.Ticker,
+                    Sector = h.Sector,
+                    Quantity = h.Quantity,
+                    AvgBuyPrice = h.AverageBuyPrice,
+                    CurrentPrice = h.CurrentPrice,
+                    BuyDate = h.BuyDate
+                }).ToList();
+                ResetPipeline();
+                await RunReview();
+            }
         }
-        else if (question.Contains("leverage", StringComparison.OrdinalIgnoreCase) ||
-                 question.Contains("margin", StringComparison.OrdinalIgnoreCase) ||
-                 question.Contains("naked", StringComparison.OrdinalIgnoreCase))
+        catch (OperationCanceledException)
         {
-            CioResponse = "I cannot recommend leverage, margin, or naked option selling.";
+            CioResponse = "The CIO request was cancelled.";
         }
-        else
+        catch
         {
-            var holdingValue = tickerMention.Quantity * tickerMention.CurrentPrice;
-            var holdingPct = TotalValue == 0m ? 0m : holdingValue / TotalValue * 100m;
-            var daysHeld = (DateTime.Today - tickerMention.BuyDate.ToDateTime(TimeOnly.MinValue)).Days;
-            var bucket = daysHeld >= 365 ? "LTCG" : "STCG";
-            CioResponse = $"{tickerMention.Ticker} is in {tickerMention.Sector}, valued at {FormatInr(holdingValue)} and represents {holdingPct.ToString("0.1")}% of the portfolio. It is classified as {bucket} after {daysHeld} holding days.";
+            CioResponse = "The CIO is unavailable. Please provide the portfolio as CSV or retry in plain text.";
         }
 
         CioQuestion = "";
-        return Task.CompletedTask;
     }
 
     private async Task CopyChecklist()

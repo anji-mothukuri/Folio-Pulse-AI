@@ -1,5 +1,6 @@
 using FolioPulse.AI.Agents.Orchestration;
 using FolioPulse.AI.Agents.Specialists;
+using FolioPulse.AI.Agents.Services;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Core.Services;
 using FolioPulse.AI.Core.Interfaces;
@@ -9,6 +10,59 @@ namespace FolioPulse.AI.UnitTests;
 
 public sealed class PortfolioAgentTests
 {
+    [Fact]
+    public void BrokerCsvParserIgnoresUnexpectedExtraColumn()
+    {
+        var csv = """
+ticker,sector,quantity,avgPrice,currentPrice,buyDate
+TCS,IT,25,3920.00,3780.40,94510.00,2025-05-20
+""";
+
+        var parsed = BrokerCsvParser.TryParse(csv, out var holdings, out var error);
+
+        Assert.True(parsed, error);
+        var holding = Assert.Single(holdings);
+        Assert.Equal("TCS", holding.Ticker);
+        Assert.Equal(25, holding.Quantity);
+        Assert.Equal(new DateOnly(2025, 5, 20), holding.BuyDate);
+    }
+
+    [Fact]
+    public void BrokerCsvParserLoadsTest2Csv()
+    {
+        var csvPath = Path.GetFullPath(
+            "../../../../TestData/test2.csv",
+            AppContext.BaseDirectory);
+
+        var parsed = BrokerCsvParser.TryParse(
+            File.ReadAllText(csvPath),
+            out var holdings,
+            out var error);
+
+        Assert.True(parsed, error);
+        Assert.Equal(8, holdings.Count);
+        Assert.Contains(holdings, h => h.Ticker == "TCS");
+    }
+
+    [Fact]
+    public async Task PlainTextCioChatExtractsExplicitHoldingAndRunsVerificationInput()
+    {
+        var chat = new DeterministicPortfolioChatService();
+
+        var result = await chat.ProcessAsync(
+            "RELIANCE,Energy,40,2580,2475,2025-01-01",
+            [],
+            15m,
+            25m,
+            "Equity heavy",
+            "Nifty 100",
+            "Nil tax slab");
+
+        Assert.Equal("RELIANCE", Assert.Single(result.Holdings!).Ticker);
+        Assert.Equal(40, result.Holdings!.Single().Quantity);
+        Assert.Equal(2475m, result.Holdings!.Single().CurrentPrice);
+    }
+
     [Fact]
     public async Task ParallelOrchestratorReturnsDedicatedAndCioOutputs()
     {
@@ -23,7 +77,7 @@ public sealed class PortfolioAgentTests
         Assert.Equal("AdditionalInvestments", result.AdditionalInvestments.TabName);
         Assert.Equal("LtcgReview", result.LtcgReview.TabName);
         Assert.Equal("CioSummary", result.CioSummary.TabName);
-        Assert.Equal(20, result.CioSummary.Points.Count);
+        Assert.InRange(result.CioSummary.Points.Count, 1, 20);
     }
 
     [Fact]
@@ -89,6 +143,21 @@ public sealed class PortfolioAgentTests
         Assert.Contains("Mocked model finding", result.Points[0]);
     }
 
+    [Fact]
+    public async Task SpecialistAcceptsFewerThanTenModelPoints()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var request = CreateRequest(today);
+        var agent = new RebalanceAgent(
+            new PortfolioCalculator(),
+            new ShortMockAgentChatService());
+
+        var result = await agent.AnalyzeAsync(request);
+
+        Assert.Equal("Rebalance", result.TabName);
+        Assert.Equal(6, result.Points.Count);
+    }
+
     private static PortfolioReviewRequest CreateRequest(
         DateOnly buyDate,
         decimal maxStockWeightPct = 15m)
@@ -127,5 +196,24 @@ public sealed class MockAgentChatService : IAgentChatService
                     : $"Mocked grounded point {index}")
             .ToList();
         return Task.FromResult<IReadOnlyList<string>>(points);
+    }
+}
+
+public sealed class ShortMockAgentChatService : IAgentChatService
+{
+    public bool IsConfigured => true;
+
+    public Task<IReadOnlyList<string>> GeneratePointsAsync(
+        string agentName,
+        string roleInstruction,
+        string verifiedFactsJson,
+        int maxPointCount,
+        IReadOnlyList<string> deterministicFallback,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<string>>(
+            ["Dynamic point 1", "Dynamic point 2", "Dynamic point 3",
+             "Dynamic point 4", "Dynamic point 5", "Dynamic point 6"]);
     }
 }

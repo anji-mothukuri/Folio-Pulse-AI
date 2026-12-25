@@ -14,8 +14,8 @@ High-Level Flow
 1. The user opens src/FolioPulse.AI.Web/Components/Pages/Home.razor.
 2. The user supplies portfolio input by:
    - Using the portfolio setup dropdowns.
-   - Editing the holdings grid.
    - Uploading a broker CSV.
+   - Describing holdings in plain text through Ask the CIO.
 3. The user selects Run desk review.
 4. Home.razor creates a PortfolioReviewRequest.
 5. Blazor resolves IPortfolioReviewOrchestrator through dependency injection.
@@ -107,8 +107,8 @@ FolioPulse.AI.Agents
 - No direct UI state or HTML dependency.
 
 FolioPulse.AI.Web
-- Blazor input forms.
-- Holdings grid and CSV parsing.
+- Blazor portfolio setup and CSV parsing.
+- Ask the CIO plain-text portfolio extraction and follow-up chat.
 - Dependency-injection registration.
 - Agent output tab navigation.
 - KPI, sector, stock-weight, and CIO UI rendering.

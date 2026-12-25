@@ -12,7 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddSingleton<IPortfolioCalculator, PortfolioCalculator>();
-builder.Services.AddSingleton<IAgentChatService>(serviceProvider =>
+builder.Services.AddSingleton<IChatClient>(serviceProvider =>
 {
     var configuration = serviceProvider.GetRequiredService<IConfiguration>();
     var enabled = configuration.GetValue<bool>("AI:Enabled");
@@ -20,13 +20,32 @@ builder.Services.AddSingleton<IAgentChatService>(serviceProvider =>
                  Environment.GetEnvironmentVariable("OPENAI_API_KEY");
 
     if (!enabled || string.IsNullOrWhiteSpace(apiKey))
-        return new DeterministicAgentChatService();
+        throw new InvalidOperationException("An AI chat client requires AI:Enabled and an API key.");
 
     var model = configuration["AI:Model"] ?? "gpt-4o-mini";
-    IChatClient chatClient = new OpenAIClient(apiKey)
+    return new OpenAIClient(apiKey)
         .GetChatClient(model)
         .AsIChatClient();
-    return new GroundedAgentChatService(chatClient);
+});
+builder.Services.AddSingleton<IAgentChatService>(serviceProvider =>
+{
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var enabled = configuration.GetValue<bool>("AI:Enabled");
+    var apiKey = configuration["AI:ApiKey"] ??
+                 Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+    if (!enabled || string.IsNullOrWhiteSpace(apiKey))
+        return new DeterministicAgentChatService();
+    return new GroundedAgentChatService(serviceProvider.GetRequiredService<IChatClient>());
+});
+builder.Services.AddSingleton<IPortfolioChatService>(serviceProvider =>
+{
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var enabled = configuration.GetValue<bool>("AI:Enabled");
+    var apiKey = configuration["AI:ApiKey"] ??
+                 Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+    if (!enabled || string.IsNullOrWhiteSpace(apiKey))
+        return new DeterministicPortfolioChatService();
+    return new GroundedPortfolioChatService(serviceProvider.GetRequiredService<IChatClient>());
 });
 builder.Services.AddScoped<IPortfolioReviewOrchestrator>(serviceProvider =>
 {

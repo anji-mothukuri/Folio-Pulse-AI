@@ -130,10 +130,18 @@ public sealed class RebalanceAgent : IPortfolioTabAgent
         cancellationToken.ThrowIfCancellationRequested();
         var analysis = _calculator.Analyze(request);
         var candidates = analysis.StockConcentration.Count(h => h.IsOverLimit);
+        var overLimitTickers = analysis.StockConcentration
+            .Where(h => h.IsOverLimit)
+            .Select(h => h.Ticker)
+            .ToList();
+        var concentrationFinding = overLimitTickers.Count == 0
+            ? "No verified holding currently exceeds the selected stock-weight limit."
+            : $"Over-limit holdings: {string.Join(", ", overLimitTickers)}.";
 
         IReadOnlyList<string> points =
         [
             $"{candidates} holding(s) exceed the selected stock-weight limit.",
+            concentrationFinding,
             "Prioritize trimming the largest concentration before adding new positions.",
             "Recheck sector limits after every proposed reduction.",
             "Avoid increasing exposure to an already concentrated stock.",
@@ -186,6 +194,13 @@ public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
     {
         cancellationToken.ThrowIfCancellationRequested();
         var analysis = _calculator.Analyze(request);
+        var overLimitSectors = analysis.Sectors
+            .Where(s => s.IsOverLimit)
+            .Select(s => s.Sector)
+            .ToList();
+        var sectorFinding = overLimitSectors.Count == 0
+            ? "No sector currently exceeds the selected sector-weight limit."
+            : $"Current sector concentration requires review: {string.Join(", ", overLimitSectors)}.";
         IReadOnlyList<string> points =
         [
             $"Screen additional ideas only within {request.InvestmentScope}.",
@@ -194,6 +209,7 @@ public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
             "Favor diversification across sectors and avoid duplicate exposures.",
             "Check whether a candidate would exceed the stock concentration limit.",
             $"Use the {request.MaxStockWeightPct.ToString("0")}% stock cap as a guardrail.",
+            sectorFinding,
             $"Keep sector allocations below the {request.MaxSectorWeightPct.ToString("0")}%; {analysis.Sectors.Count(s => s.IsOverLimit)} sector(s) currently require correction.",
             "Prefer staged investments rather than one concentrated entry.",
             "Review liquidity and trading volume for shortlisted companies.",
@@ -241,12 +257,20 @@ public sealed class LtcgReviewAgent : IPortfolioTabAgent
     {
         cancellationToken.ThrowIfCancellationRequested();
         var analysis = _calculator.Analyze(request);
+        var nearLtcgTickers = analysis.Holdings
+            .Where(h => h.IsNearLtcg)
+            .Select(h => h.Ticker)
+            .ToList();
+        var nearBoundaryFinding = nearLtcgTickers.Count == 0
+            ? "No portfolio holding is within 30 days of the 365-day LTCG boundary."
+            : $"Near-LTCG holdings: {string.Join(", ", nearLtcgTickers)}.";
 
         IReadOnlyList<string> points =
         [
             $"{analysis.StcgCount} holding(s) are in the STCG bucket.",
             $"{analysis.LtcgCount} holding(s) are in the LTCG bucket.",
             $"{analysis.NearLtcgCount} holding(s) are within 30 days of the 365-day boundary.",
+            nearBoundaryFinding,
             "Verify each buy date before calculating realized gains or losses.",
             $"Apply the selected {request.IncomeTaxSlab} only as a modeled liability range.",
             "Consider tax-loss harvesting separately from investment-quality decisions.",
