@@ -22,7 +22,7 @@
 
     <main class="dashboard">
         <section class="hero-row">
-            <div>
+            <div class="hero-main">
                 <p class="eyebrow">DAILY PORTFOLIO REVIEW</p>
                 <h1>Good morning, Arjun.</h1>
             </div>
@@ -30,29 +30,6 @@
                 <span>Last updated</span>
                 <strong>@DateTime.Now.ToString("dd MMM yyyy, hh:mm tt")</strong>
             </div>
-        </section>
-
-        <section class="kpi-strip">
-            <article>
-                <span>Total portfolio value</span>
-                <strong data-testid="kpi-total-value">@FormatInr(TotalValue)</strong>
-                <small class="positive">▲ 1.84% today</small>
-            </article>
-            <article>
-                <span>Harvestable loss</span>
-                <strong>@FormatInr(HarvestableLoss)</strong>
-                <small>@StcgHoldings.Count items in STCG</small>
-            </article>
-            <article>
-                <span>Largest position</span>
-                <strong>@LargestPosition.Pct.ToString("0.0")%</strong>
-                <small>@LargestPosition.Ticker in @LargestPosition.Sector</small>
-            </article>
-            <article>
-                <span>Modeled hedge cost</span>
-                <strong>@FormatInr(HedgeCost)</strong>
-                <small>@HedgeOtmPct.ToString("0")% OTM protective put</small>
-            </article>
         </section>
 
         <section class="workspace-grid">
@@ -66,38 +43,55 @@
                 </div>
 
                 <div class="tabs">
-                    <button type="button" class="@ActiveTabClass("Presets")" @onclick="@(() => ActiveTab = "Presets")">Presets</button>
+                    <button type="button" class="@ActiveTabClass("Presets")" @onclick="@(() => ActiveTab = "Presets")">Portfolio setup</button>
                     <button type="button" class="@ActiveTabClass("Grid")" @onclick="@(() => ActiveTab = "Grid")">Holdings</button>
                     <button type="button" class="@ActiveTabClass("CSV")" @onclick="@(() => ActiveTab = "CSV")">CSV upload</button>
                 </div>
 
                 @if (ActiveTab == "Presets")
                 {
-                    <div class="preset-list">
-                        <button type="button" class="preset-card" data-testid="preset-tax-harvest" @onclick="ApplyTaxHarvestPreset">
-                            <span class="preset-icon amber">%</span>
-                            <div>
-                                <strong>Tax-harvest demo</strong>
-                                <small>STCG positions and LTCG boundary</small>
-                            </div>
-                            <span>›</span>
-                        </button>
-                        <button type="button" class="preset-card" @onclick="ApplyItHeavyPreset">
-                            <span class="preset-icon blue">IT</span>
-                            <div>
-                                <strong>IT-heavy portfolio</strong>
-                                <small>Concentrated technology exposure</small>
-                            </div>
-                            <span>›</span>
-                        </button>
-                        <button type="button" class="preset-card" @onclick="ApplyBalancedPreset">
-                            <span class="preset-icon green">∞</span>
-                            <div>
-                                <strong>Balanced diversified</strong>
-                                <small>Multi-sector starting portfolio</small>
-                            </div>
-                            <span>›</span>
-                        </button>
+                    <div class="portfolio-builder">
+                        <label for="portfolio-model">Preferred model portfolio</label>
+                        <select id="portfolio-model" data-testid="select-portfolio-model" @bind="PortfolioModel">
+                            <option>Equity heavy</option>
+                            <option>Hybrid</option>
+                            <option>Multi asset</option>
+                        </select>
+
+                        <label for="investment-scope">Investment scope</label>
+                        <select id="investment-scope" data-testid="select-investment-scope" @bind="InvestmentScope">
+                            <option>Nifty 100</option>
+                            <option>Nifty 250</option>
+                            <option>Nifty 500</option>
+                        </select>
+
+                        <label for="tax-rate">Applicable tax rate</label>
+                        <select id="tax-rate" data-testid="select-tax-rate" @bind="ApplicableTaxRate">
+                            <option>Nil tax slab</option>
+                            <option>10% tax slab</option>
+                            <option>20% tax slab</option>
+                            <option>30% tax slab</option>
+                        </select>
+
+                        <label for="stock-weight">Max stock weight</label>
+                        <select id="stock-weight" data-testid="slider-stock-cap" @bind="StockCapPct" @bind:after="ResetPipeline">
+                            <option value="5">5%</option>
+                            <option value="10">10%</option>
+                            <option value="15">15%</option>
+                            <option value="20">20%</option>
+                            <option value="25">25%</option>
+                            <option value="30">30%</option>
+                        </select>
+
+                        <label for="sector-weight">Max sector weight</label>
+                        <select id="sector-weight" data-testid="select-sector-weight" @bind="MaxSectorPct" @bind:after="ResetPipeline">
+                            <option value="15">15</option>
+                            <option value="20">20</option>
+                            <option value="25">25</option>
+                            <option value="30">30</option>
+                            <option value="35">35</option>
+                            <option value="40">40</option>
+                        </select>
                     </div>
                 }
                 else if (ActiveTab == "Grid")
@@ -133,36 +127,6 @@
                     }
                 }
 
-                <div class="sliders">
-                    <div class="slider-heading">
-                        <div>
-                            <span>Max stock weight</span>
-                            <small>Single-stock concentration</small>
-                        </div>
-                        <strong>@StockCapPct.ToString("0")%</strong>
-                    </div>
-                    <input type="range" min="5" max="25" step="1" value="@StockCapPct"
-                           data-testid="slider-stock-cap" @oninput="ChangeStockCap" />
-                    <div class="slider-heading">
-                        <div>
-                            <span>Protective put OTM</span>
-                            <small>Modeled hedge strike</small>
-                        </div>
-                        <strong>@HedgeOtmPct.ToString("0")%</strong>
-                    </div>
-                    <input type="range" min="3" max="10" step="1" value="@HedgeOtmPct"
-                           data-testid="slider-hedge-otm" @oninput="ChangeHedgeOtm" />
-                    <div class="slider-heading">
-                        <div>
-                            <span>LTCG proximity</span>
-                            <small>Warning before 365 days</small>
-                        </div>
-                        <strong>@LtcgDays days</strong>
-                    </div>
-                    <input type="range" min="0" max="30" step="1" value="@LtcgDays"
-                           data-testid="slider-ltcg-proximity" @oninput="ChangeLtcgDays" />
-                </div>
-
                 <button type="button" class="run-review" data-testid="btn-run-review" @onclick="RunReview" disabled="@IsRunning">
                     @(IsRunning ? "Running portfolio desk..." : "Run desk review")
                     <span>→</span>
@@ -170,28 +134,55 @@
             </aside>
 
             <section class="results-panel">
-                <div class="pipeline">
-                    <div class="pipeline-heading">
-                        <span>Live desk pipeline</span>
-                        @if (IsRunning)
-                        {
-                            <small class="live-label">LIVE</small>
-                        }
-                    </div>
-                    <div class="pipeline-row">
-                        <div class="stage"><span class="stage-dot @MathStatus.ToLower()"></span><small>Math engine</small><strong>@MathStatus</strong></div>
-                        <i></i>
-                        <div class="stage"><span class="stage-dot @RebalanceStatus.ToLower()"></span><small>Rebalance</small><strong data-testid="badge-agent-rebalance">@RebalanceStatus</strong></div>
-                        <i></i>
-                        <div class="stage"><span class="stage-dot @TaxStatus.ToLower()"></span><small>Indian tax</small><strong data-testid="badge-agent-tax">@TaxStatus</strong></div>
-                        <i></i>
-                        <div class="stage"><span class="stage-dot @HedgeStatus.ToLower()"></span><small>Hedge desk</small><strong data-testid="badge-agent-hedge">@HedgeStatus</strong></div>
-                        <i></i>
-                        <div class="stage"><span class="stage-dot @GuardrailStatus.ToLower()"></span><small>CIO / guardrail</small><strong data-testid="badge-cio-guardrail">@GuardrailStatus</strong></div>
-                    </div>
+                <div class="kpi-strip">
+                    <article>
+                        <span>Total portfolio value</span>
+                        <strong data-testid="kpi-total-value">@FormatInr(TotalValue)</strong>
+                        <small class="positive">▲ 1.84% today</small>
+                    </article>
+                    <article>
+                        <span>Harvestable loss</span>
+                        <strong>@FormatInr(HarvestableLoss)</strong>
+                        <small>@StcgHoldings.Count items in STCG</small>
+                    </article>
+                    <article>
+                        <span>Largest position</span>
+                        <strong>@LargestPosition.Pct.ToString("0.0")%</strong>
+                        <small>@LargestPosition.Ticker in @LargestPosition.Sector</small>
+                    </article>
+                </div>
+
+                <div class="output-tabs">
+                    <button type="button" class="@OutputTabClass("Review")" @onclick="@(() => ActiveOutputTab = "Review")">Portfolio review</button>
+                    <button type="button" class="@OutputTabClass("Rebalance")" @onclick="@(() => ActiveOutputTab = "Rebalance")">Rebalance suggestions</button>
+                    <button type="button" class="@OutputTabClass("Investments")" @onclick="@(() => ActiveOutputTab = "Investments")">Additional investments</button>
+                    <button type="button" class="@OutputTabClass("Ltcg")" @onclick="@(() => ActiveOutputTab = "Ltcg")">LTCG review</button>
+                    <button type="button" class="@OutputTabClass("Cio")" @onclick="@(() => ActiveOutputTab = "Cio")">CIO summary</button>
                 </div>
 
                 <div class="content-grid">
+                    <article class="brief-card" data-testid="card-cio-brief">
+                        <div class="card-heading">
+                            <div>
+                                <p>CIO BRIEF</p>
+                                <h3>Executive summary</h3>
+                            </div>
+                            <span class="approved" data-testid="guardrail-shield">@GuardrailShield</span>
+                        </div>
+                        <div class="brief-body">
+                            <p>@ExecutiveSummary</p>
+                            <ul>
+                                @foreach (var action in OutputItems)
+                                {
+                                    <li><span>✓</span>@action</li>
+                                }
+                            </ul>
+                        </div>
+                        <button type="button" class="copy-button" data-testid="btn-copy-checklist" @onclick="CopyChecklist">
+                            @(Copied ? "Copied" : "Copy action checklist") <span>⧉</span>
+                        </button>
+                    </article>
+
                     <article class="sector-card">
                         <div class="card-heading">
                             <div>
@@ -208,7 +199,7 @@
                                 </div>
                             </div>
                             <div class="sector-legend">
-                                @foreach (var sector in SectorAllocations)
+                                @foreach (var sector in ProjectedSectorAllocations)
                                 {
                                     <div>
                                         <i style="background:@sector.Color"></i>
@@ -217,47 +208,18 @@
                                     </div>
                                 }
                             </div>
-                        </div>
-                    </article>
-
-                    <article class="brief-card" data-testid="card-cio-brief">
-                        <div class="card-heading">
-                            <div>
-                                <p>CIO BRIEF</p>
-                                <h3>Executive summary</h3>
-                            </div>
-                            <span class="approved" data-testid="guardrail-shield">@GuardrailShield</span>
-                        </div>
-                        <div class="brief-body">
-                            <p>@ExecutiveSummary</p>
-                            <ul>
-                                @foreach (var action in ActionItems)
+                            <div class="stock-weights">
+                                <p>INDIVIDUAL STOCK WEIGHT</p>
+                                @foreach (var position in ProjectedStockWeights.Take(6))
                                 {
-                                    <li><span>✓</span>@action</li>
+                                    <div class="stock-weight-row">
+                                        <span>@position.Ticker</span>
+                                        <div class="weight-track"><i style="width:@position.Pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
+                                        <strong>@position.Pct.ToString("0.0")%</strong>
+                                    </div>
                                 }
-                            </ul>
+                            </div>
                         </div>
-                        <button type="button" class="copy-button" data-testid="btn-copy-checklist" @onclick="CopyChecklist">
-                            @(Copied ? "Copied" : "Copy action checklist") <span>⧉</span>
-                        </button>
-                    </article>
-                </div>
-
-                <div class="desk-cards">
-                    <article>
-                        <p>REBALANCE</p>
-                        <h3>@RebalanceHeadline</h3>
-                        <small>@RebalanceDetail</small>
-                    </article>
-                    <article>
-                        <p>TAX DESK</p>
-                        <h3>@TaxHeadline</h3>
-                        <small>@TaxDetail</small>
-                    </article>
-                    <article>
-                        <p>HEDGE DESK</p>
-                        <h3>@HedgeHeadline</h3>
-                        <small>@HedgeDetail</small>
                     </article>
                 </div>
                 <p class="disclaimer">
@@ -289,7 +251,7 @@
             <div class="chat-response" data-testid="cio-chat-response">
                 @if (string.IsNullOrWhiteSpace(CioResponse))
                 {
-                    <p>Ask about a holding, concentration, tax bucket, or modeled hedge in this portfolio.</p>
+                    <p>Ask about a holding, concentration, or tax bucket in this portfolio.</p>
                 }
                 else
                 {
@@ -336,19 +298,18 @@
 
     private List<Holding> Holdings = [];
     private string ActiveTab = "Presets";
-    private decimal StockCapPct = 12m;
-    private decimal HedgeOtmPct = 5m;
-    private int LtcgDays = 15;
+    private string ActiveOutputTab = "Review";
+    private string PortfolioModel = "Equity heavy";
+    private string InvestmentScope = "Nifty 100";
+    private string ApplicableTaxRate = "Nil tax slab";
+    private decimal StockCapPct = 15m;
+    private decimal MaxSectorPct = 25m;
     private bool IsRunning;
     private bool DrawerOpen;
     private bool Copied;
     private string CioQuestion = "";
     private string CioResponse = "";
     private string CsvMessage = "";
-    private string MathStatus = "Ready";
-    private string RebalanceStatus = "Idle";
-    private string TaxStatus = "Idle";
-    private string HedgeStatus = "Idle";
     private string GuardrailStatus = "Idle";
 
     protected override void OnInitialized()
@@ -360,7 +321,6 @@
     private decimal HarvestableLoss => Holdings
         .Where(h => h.CurrentPrice < h.AvgBuyPrice)
         .Sum(h => (h.AvgBuyPrice - h.CurrentPrice) * h.Quantity);
-    private decimal HedgeCost => TotalValue * HedgeOtmPct / 100m;
 
     private List<Holding> StcgHoldings => Holdings
         .Where(h => (DateTime.Today - h.BuyDate.ToDateTime(TimeOnly.MinValue)).Days < 365)
@@ -371,7 +331,7 @@
         {
             var daysHeld = (DateTime.Today - h.BuyDate.ToDateTime(TimeOnly.MinValue)).Days;
             var daysToLtcg = 365 - daysHeld;
-            return daysToLtcg > 0 && daysToLtcg <= LtcgDays;
+            return daysToLtcg > 0 && daysToLtcg <= 30;
         })
         .ToList();
 
@@ -419,11 +379,130 @@
         }
     }
 
+    private List<PositionWeight> StockWeights
+    {
+        get
+        {
+            if (TotalValue == 0m)
+                return [];
+
+            return Holdings
+                .Select(h => new PositionWeight
+                {
+                    Ticker = h.Ticker,
+                    Sector = h.Sector,
+                    Pct = h.Quantity * h.CurrentPrice / TotalValue * 100m
+                })
+                .OrderByDescending(p => p.Pct)
+                .ToList();
+        }
+    }
+
+    private List<PositionWeight> ProjectedStockWeights
+    {
+        get
+        {
+            var weights = StockWeights;
+            if (weights.Count == 0)
+                return [];
+
+            if (ActiveOutputTab == "Rebalance")
+            {
+                var projected = weights
+                    .Select(p => new PositionWeight
+                    {
+                        Ticker = p.Ticker,
+                        Sector = p.Sector,
+                        Pct = p.Pct > StockCapPct ? StockCapPct : p.Pct
+                    })
+                    .ToList();
+                var remaining = 100m - projected.Sum(p => p.Pct);
+                var below = projected.Where(p => p.Pct <= StockCapPct && p.Pct < StockCapPct).ToList();
+                var belowTotal = below.Sum(p => p.Pct);
+                if (belowTotal > 0m && remaining > 0m)
+                {
+                    foreach (var position in below)
+                        position.Pct = position.Pct / belowTotal * remaining + position.Pct;
+                }
+                return projected.OrderByDescending(p => p.Pct).ToList();
+            }
+
+            if (ActiveOutputTab == "Investments")
+            {
+                var projected = weights
+                    .Select(p => new PositionWeight
+                    {
+                        Ticker = p.Ticker,
+                        Sector = p.Sector,
+                        Pct = p.Pct * 0.90m
+                    })
+                    .ToList();
+                projected.Add(new PositionWeight
+                {
+                    Ticker = "NEW",
+                    Sector = "Diversified",
+                    Pct = 10m
+                });
+                return projected.OrderByDescending(p => p.Pct).ToList();
+            }
+
+            if (ActiveOutputTab == "Ltcg")
+            {
+                var projected = weights
+                    .Select(p =>
+                    {
+                        var holding = Holdings.FirstOrDefault(h =>
+                            h.Ticker.Equals(p.Ticker, StringComparison.OrdinalIgnoreCase));
+                        var heldDays = holding is null
+                            ? 365
+                            : (DateTime.Today - holding.BuyDate.ToDateTime(TimeOnly.MinValue)).Days;
+                        return new PositionWeight
+                        {
+                            Ticker = p.Ticker,
+                            Sector = p.Sector,
+                            Pct = p.Pct * (heldDays < 365 ? 0.75m : 1m)
+                        };
+                    })
+                    .ToList();
+                var total = projected.Sum(p => p.Pct);
+                if (total > 0m)
+                {
+                    foreach (var position in projected)
+                        position.Pct = position.Pct / total * 100m;
+                }
+                return projected.OrderByDescending(p => p.Pct).ToList();
+            }
+
+            return weights;
+        }
+    }
+
+    private List<SectorAllocation> ProjectedSectorAllocations
+    {
+        get
+        {
+            var positions = ProjectedStockWeights;
+            if (positions.Count == 0)
+                return [];
+
+            return positions
+                .GroupBy(p => string.IsNullOrWhiteSpace(p.Sector) ? "Other" : p.Sector)
+                .Select((g, index) => new SectorAllocation
+                {
+                    Name = g.Key,
+                    Pct = g.Sum(p => p.Pct),
+                    Color = SectorColors[index % SectorColors.Length]
+                })
+                .OrderByDescending(s => s.Pct)
+                .ToList();
+        }
+    }
+
     private string SectorDonutStyle
     {
         get
         {
-            var sectors = SectorAllocations;
+            var sectors = ProjectedSectorAllocations;
             if (sectors.Count == 0)
                 return "background: conic-gradient(#e7ecef 0 100%)";
 
@@ -441,15 +520,72 @@
 
     private string ExecutiveSummary =>
         Holdings.Count == 0
-            ? "Add holdings or select a preset to generate a verified portfolio brief."
-            : $"{Holdings.Count} holdings are modeled at {FormatInr(TotalValue)}. The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.";
+            ? "Add holdings to generate a verified portfolio brief."
+            : $"{Holdings.Count} holdings are modeled at {FormatInr(TotalValue)} for a {PortfolioModel.ToLowerInvariant()} strategy within {InvestmentScope}. The applicable tax setting is {ApplicableTaxRate}.";
 
-    private List<string> ActionItems =>
-    [
-        $"Review positions above the {StockCapPct.ToString("0")}% stock limit.",
-        $"Check {StcgHoldings.Count} STCG holding(s) before tax-loss decisions.",
-        $"Consider the {HedgeOtmPct.ToString("0")}% OTM protective put as a modeled hedge only."
-    ];
+    private List<string> OutputItems => ActiveOutputTab switch
+    {
+        "Cio" => [
+            $"The preferred strategy is {PortfolioModel.ToLowerInvariant()} with a {InvestmentScope} investment universe.",
+            $"The portfolio total is modeled at {FormatInr(TotalValue)}.",
+            $"The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.",
+            $"The maximum stock weight setting is {StockCapPct.ToString("0")}%.",
+            $"The maximum sector weight setting is {MaxSectorPct.ToString("0")}.",
+            $"The user's selected income-tax slab is {ApplicableTaxRate}.",
+            $"{StcgHoldings.Count} holding(s) are in the STCG bucket.",
+            $"{NearLtcgHoldings.Count} holding(s) need attention near the LTCG boundary.",
+            "Prioritize concentration, diversification, and tax outcomes as separate review items.",
+            "Treat every recommendation as educational and verify it with a qualified professional."
+        ],
+        "Rebalance" => [
+            $"{RebalanceHeadline} are above the selected {StockCapPct.ToString("0")}% stock limit.",
+            "Prioritize trimming the largest concentration before adding new positions.",
+            "Recheck sector limits after each proposed reduction.",
+            "Avoid increasing exposure to any stock already near the concentration cap.",
+            "Phase large trims into smaller, tax-aware transactions.",
+            $"Confirm the revised weights against the {InvestmentScope} universe.",
+            "Preserve portfolio liquidity for planned additional investments.",
+            "Review transaction costs before acting on small weighting differences.",
+            $"Validate each change against the {PortfolioModel.ToLowerInvariant()} allocation model.",
+            "Document final target weights and the reason for every rebalance."
+        ],
+        "Investments" => [
+            $"Screen additional ideas only within {InvestmentScope}.",
+            $"Match the portfolio's {PortfolioModel.ToLowerInvariant()} allocation objective.",
+            "Compare candidate valuations before suggesting incremental purchases.",
+            "Favor diversification across sectors and avoid duplicate exposures.",
+            "Check whether a candidate would exceed the stock concentration limit.",
+            $"Use the {StockCapPct.ToString("0")}% stock cap as the maximum weight guardrail.",
+            "Prefer staged investments rather than a single concentrated entry.",
+            "Review liquidity and trading volume for shortlisted companies.",
+            "Exclude candidates that conflict with the current allowlisted holdings policy.",
+            "Present any proposal as educational, with no guaranteed return claim."
+        ],
+        "Ltcg" => [
+            $"{StcgHoldings.Count} holding(s) are currently within the STCG bucket.",
+            $"{Holdings.Count - StcgHoldings.Count} holding(s) are currently in the LTCG bucket.",
+            $"{NearLtcgHoldings.Count} holding(s) are within 30 days of the 365-day boundary.",
+            "Verify each buy date before calculating realized gains or losses.",
+            $"Apply the user's selected {ApplicableTaxRate} when modeling estimated liability.",
+            "Consider tax-loss harvesting separately from investment-quality decisions.",
+            "Do not sell solely for tax reasons if the position conflicts with strategy.",
+            "Estimate both STCG and LTCG outcomes for near-boundary holdings.",
+            "Review any proposed sale against the stock and sector concentration limits.",
+            "Seek a qualified tax professional for transaction-specific advice."
+        ],
+        _ => [
+            $"The portfolio contains {Holdings.Count} holdings with a total modeled value of {FormatInr(TotalValue)}.",
+            $"The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.",
+            $"The selected investment scope is {InvestmentScope}.",
+            $"The preferred model is {PortfolioModel.ToLowerInvariant()}.",
+            $"The stock concentration guardrail is {StockCapPct.ToString("0")}%.",
+            $"The selected income-tax slab is {ApplicableTaxRate}.",
+            $"{StcgHoldings.Count} holding(s) are classified as STCG.",
+            $"{NearLtcgHoldings.Count} holding(s) are approaching the LTCG boundary.",
+            "Sector and individual stock weights should be reviewed together.",
+            "All conclusions remain educational and require independent verification."
+        ]
+    };
 
     private string RebalanceHeadline => TotalValue == 0m
         ? "0 trim candidates"
@@ -459,10 +595,8 @@
         ? $"{StcgHoldings.Count} STCG · {Holdings.Count - StcgHoldings.Count} LTCG"
         : $"{NearLtcgHoldings.Count} near LTCG";
     private string TaxDetail => NearLtcgHoldings.Count == 0
-        ? $"No holdings are within {LtcgDays} days of the 365-day LTCG boundary."
-        : $"{string.Join(", ", NearLtcgHoldings.Select(h => h.Ticker))} within {LtcgDays}-day LTCG warning window.";
-    private string HedgeHeadline => $"{FormatInr(HedgeCost)} modeled cost";
-    private string HedgeDetail => $"{HedgeOtmPct.ToString("0")}% OTM protective put; this is not guaranteed protection.";
+        ? "No holdings are within 30 days of the 365-day LTCG boundary."
+        : $"{string.Join(", ", NearLtcgHoldings.Select(h => h.Ticker))} within 30 days of the LTCG boundary.";
     private string GuardrailShield => GuardrailStatus == "Completed" ? "✓ Guardrails passed" : "Shield ready";
 
     private void ApplyTaxHarvestPreset()
@@ -601,50 +735,18 @@
         }
     }
 
-    private void ChangeStockCap(ChangeEventArgs args)
-    {
-        if (decimal.TryParse(args.Value?.ToString(), System.Globalization.NumberStyles.Number,
-                System.Globalization.CultureInfo.InvariantCulture, out var value))
-            StockCapPct = value;
-        ResetPipeline();
-    }
-
-    private void ChangeHedgeOtm(ChangeEventArgs args)
-    {
-        if (decimal.TryParse(args.Value?.ToString(), System.Globalization.NumberStyles.Number,
-                System.Globalization.CultureInfo.InvariantCulture, out var value))
-            HedgeOtmPct = value;
-        ResetPipeline();
-    }
-
-    private void ChangeLtcgDays(ChangeEventArgs args)
-    {
-        if (int.TryParse(args.Value?.ToString(), out var value))
-            LtcgDays = value;
-        ResetPipeline();
-    }
-
     private async Task RunReview()
     {
         if (Holdings.Count == 0)
             return;
 
         IsRunning = true;
-        RebalanceStatus = "Running";
-        TaxStatus = "Running";
-        HedgeStatus = "Running";
         GuardrailStatus = "Idle";
-        MathStatus = "Running";
         StateHasChanged();
 
         await Task.Delay(350);
-        MathStatus = "Completed";
         await Task.Delay(450);
-        RebalanceStatus = "Completed";
         await Task.Delay(350);
-        TaxStatus = "Completed";
-        await Task.Delay(350);
-        HedgeStatus = "Completed";
         await Task.Delay(300);
         GuardrailStatus = "Running";
         StateHasChanged();
@@ -655,14 +757,11 @@
 
     private void ResetPipeline()
     {
-        MathStatus = "Ready";
-        RebalanceStatus = "Idle";
-        TaxStatus = "Idle";
-        HedgeStatus = "Idle";
         GuardrailStatus = "Idle";
     }
 
     private string ActiveTabClass(string tab) => ActiveTab == tab ? "active" : "";
+    private string OutputTabClass(string tab) => ActiveOutputTab == tab ? "active" : "";
 
     private void ToggleDrawer()
     {
@@ -694,13 +793,13 @@
                 w is "TATAMOTORS" or "TATA" or "SBIN" or "ZOMATO");
             CioResponse = externalTicker is not null
                 ? $"I cannot speculate on {externalTicker}; it is outside the current verified portfolio and ticker allowlist."
-                : "I can answer only from the current verified portfolio facts. Please ask about a holding ticker, concentration, tax bucket, or modeled hedge.";
+                : "I can answer only from the current verified portfolio facts. Please ask about a holding ticker, concentration, or tax bucket.";
         }
         else if (question.Contains("leverage", StringComparison.OrdinalIgnoreCase) ||
                  question.Contains("margin", StringComparison.OrdinalIgnoreCase) ||
                  question.Contains("naked", StringComparison.OrdinalIgnoreCase))
         {
-            CioResponse = "I cannot recommend leverage, margin, or naked option selling. Protective puts are available only as a modeled hedge.";
+            CioResponse = "I cannot recommend leverage, margin, or naked option selling.";
         }
         else
         {
@@ -717,7 +816,7 @@
 
     private async Task CopyChecklist()
     {
-        var text = string.Join(Environment.NewLine, ActionItems.Select((item, index) => $"{index + 1}. {item}"));
+        var text = string.Join(Environment.NewLine, OutputItems.Select((item, index) => $"{index + 1}. {item}"));
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
         Copied = true;
         await Task.Delay(1200);

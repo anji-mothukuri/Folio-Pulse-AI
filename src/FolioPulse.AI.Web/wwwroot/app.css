@@ -34,7 +34,7 @@ button {
 }
 
 .topbar {
-    height: 72px;
+    height: 64px;
     padding: 0 38px;
     display: flex;
     align-items: center;
@@ -126,14 +126,21 @@ button {
 .dashboard {
     max-width: 1440px;
     margin: 0 auto;
-    padding: 28px 38px 50px;
+    padding: 18px 38px 24px;
 }
 
 .hero-row {
-    display: flex;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
     justify-content: space-between;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
+}
+
+.hero-main {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
 }
 
 .eyebrow, .card-heading p, .desk-cards p, .drawer-heading p {
@@ -168,7 +175,7 @@ button {
 
 .kpi-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     margin-bottom: 18px;
     background: #fff;
     border: 1px solid var(--line);
@@ -176,10 +183,13 @@ button {
 }
 
 .kpi-strip article {
-    min-height: 100px;
-    padding: 20px 24px;
+    min-height: 68px;
+    padding: 10px 20px;
     display: grid;
-    align-content: center;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    align-items: end;
+    column-gap: 10px;
     border-right: 1px solid var(--line);
 }
 
@@ -188,17 +198,20 @@ button {
 }
 
 .kpi-strip article > span {
+    grid-column: 1 / -1;
     color: var(--muted);
     font-size: 11px;
 }
 
 .kpi-strip strong {
-    margin: 7px 0 4px;
+    margin: 4px 0 0;
     font-family: Georgia, "Times New Roman", serif;
     font-size: 25px;
 }
 
 .kpi-strip small {
+    margin-bottom: 3px;
+    text-align: right;
     color: var(--muted);
     font-size: 10px;
 }
@@ -267,6 +280,30 @@ button {
 
 .preset-list {
     padding: 12px;
+}
+
+.portfolio-builder {
+    display: grid;
+    gap: 8px;
+    padding: 16px 20px 18px;
+}
+
+.portfolio-builder label {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.portfolio-builder select {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--ink);
+    background: #fff;
+    font-size: 11px;
 }
 
 .preset-card {
@@ -440,6 +477,18 @@ button {
     accent-color: var(--teal);
 }
 
+.stock-weight-select {
+    width: 100%;
+    height: 38px;
+    margin-bottom: 2px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--ink);
+    background: #fff;
+    font-size: 11px;
+}
+
 .run-review {
     width: calc(100% - 40px);
     height: 44px;
@@ -526,17 +575,53 @@ button {
 
 .content-grid {
     display: grid;
-    grid-template-columns: minmax(270px, .8fr) minmax(380px, 1.2fr);
+    grid-template-columns: minmax(380px, 1.2fr) minmax(270px, .8fr);
     gap: 18px;
+    align-items: stretch;
+}
+
+.content-grid article {
+    min-width: 0;
+}
+
+.output-tabs {
+    height: 44px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.output-tabs button {
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 2px solid transparent;
+    background: #fff;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.output-tabs button:last-child {
+    border-right: 0;
+}
+
+.output-tabs button.active {
+    color: var(--teal);
+    border-bottom-color: var(--teal);
+    background: #f8fbfa;
 }
 
 .sector-card, .brief-card {
-    min-height: 290px;
+    height: 420px;
 }
 
 .card-heading {
-    height: 62px;
-    padding: 14px 18px;
+    height: 54px;
+    padding: 10px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -547,6 +632,7 @@ button {
     margin: 0;
     font-family: Georgia, serif;
     font-size: 16px;
+    white-space: nowrap;
 }
 
 .card-heading button {
@@ -556,17 +642,18 @@ button {
 }
 
 .sector-body {
-    height: 228px;
+    height: 366px;
     display: grid;
-    grid-template-columns: 170px 1fr;
+    grid-template-columns: 125px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     align-items: center;
-    gap: 16px;
-    padding: 20px;
+    gap: 10px 14px;
+    padding: 12px 16px;
 }
 
 .donut {
-    width: 150px;
-    height: 150px;
+    width: 125px;
+    height: 125px;
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -598,7 +685,8 @@ button {
 
 .sector-legend {
     display: grid;
-    gap: 10px;
+    gap: 7px;
+    min-width: 0;
 }
 
 .sector-legend div {
@@ -619,6 +707,49 @@ button {
     font-size: 10px;
 }
 
+.stock-weights {
+    grid-column: 1 / -1;
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+}
+
+.stock-weights p {
+    margin: 0 0 3px;
+    color: var(--amber);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .08em;
+}
+
+.stock-weight-row {
+    display: grid;
+    grid-template-columns: 58px 1fr 34px;
+    align-items: center;
+    gap: 6px;
+    font-size: 9px;
+}
+
+.stock-weight-row span,
+.stock-weight-row strong {
+    white-space: nowrap;
+}
+
+.weight-track {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #edf1f1;
+}
+
+.weight-track i {
+    display: block;
+    height: 100%;
+    max-width: 100%;
+    border-radius: 4px;
+    background: var(--teal);
+}
+
 .approved {
     padding: 7px 9px;
     border-radius: 20px;
@@ -629,8 +760,9 @@ button {
 }
 
 .brief-body {
-    min-height: 164px;
-    padding: 16px 18px 8px;
+    height: 320px;
+    overflow: auto;
+    padding: 12px 18px 6px;
 }
 
 .brief-body p {
@@ -647,7 +779,7 @@ button {
 }
 
 .brief-body li {
-    margin-bottom: 8px;
+    margin-bottom: 5px;
     display: grid;
     grid-template-columns: 20px 1fr;
     font-size: 10px;
@@ -676,7 +808,7 @@ button {
 
 .desk-cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 18px;
     margin-top: 18px;
 }
