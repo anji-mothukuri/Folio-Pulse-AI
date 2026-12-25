@@ -57,7 +57,7 @@ public sealed class CioSummaryAgent : ICioSummaryAgent
         points = points.Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
         var generated = await _chatService.GeneratePointsAsync(
             "CIO Summary Agent",
-            "Consolidate and review only the supplied specialist findings and verified Core facts. Resolve conflicts conservatively. Do not calculate or invent values.",
+            AgentScopePrompts.Load("cio-summary"),
             GroundingFacts.Serialize(new
             {
                 request,

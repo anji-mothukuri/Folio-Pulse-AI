@@ -10,10 +10,10 @@ public static class PortfolioReviewRequestValidator
         if (request.AvailableCashForDeployment < 0m)
             throw new ArgumentException("Available cash for deployment cannot be negative.");
         var targets = request.TargetAllocation ?? new TargetAllocation();
-        if (targets.LargeCapPct < 0m || targets.MidCapPct < 0m ||
-            targets.SmallCapPct < 0m || targets.DebtAndGoldPct < 0m ||
-            targets.LargeCapPct + targets.MidCapPct +
-            targets.SmallCapPct + targets.DebtAndGoldPct != 100m)
+        if (targets.LargeCapPct < 0m || targets.MidAndSmallCapPct < 0m ||
+            targets.DebtAndGoldPct < 0m ||
+            targets.LargeCapPct + targets.MidAndSmallCapPct +
+            targets.DebtAndGoldPct != 100m)
             throw new ArgumentException("Target allocation percentages must be non-negative and sum to 100%.");
 
         if (request.Holdings.Count == 0)

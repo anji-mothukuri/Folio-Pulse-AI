@@ -19,10 +19,9 @@ public sealed record PortfolioReviewRequest(
     TargetAllocation? TargetAllocation = null);
 
 public sealed record TargetAllocation(
-    decimal LargeCapPct = 60m,
-    decimal MidCapPct = 20m,
-    decimal SmallCapPct = 10m,
-    decimal DebtAndGoldPct = 10m);
+    decimal LargeCapPct = 50m,
+    decimal MidAndSmallCapPct = 30m,
+    decimal DebtAndGoldPct = 20m);
 
 public sealed record AgentTabOutput(
     string TabName,

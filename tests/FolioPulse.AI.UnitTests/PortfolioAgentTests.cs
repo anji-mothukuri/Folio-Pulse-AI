@@ -11,6 +11,29 @@ namespace FolioPulse.AI.UnitTests;
 public sealed class PortfolioAgentTests
 {
     [Fact]
+    public void DefaultTargetAllocationUsesLargeMidSmallDebtAndGoldSplit()
+    {
+        var targets = new TargetAllocation();
+
+        Assert.Equal(50m, targets.LargeCapPct);
+        Assert.Equal(30m, targets.MidAndSmallCapPct);
+        Assert.Equal(20m, targets.DebtAndGoldPct);
+        Assert.Equal(100m,
+            targets.LargeCapPct +
+            targets.MidAndSmallCapPct +
+            targets.DebtAndGoldPct);
+    }
+
+    [Fact]
+    public void AgentScopePromptsLoadSeparateResponsibilities()
+    {
+        Assert.Contains("The top three concentration risks", AgentScopePrompts.Load("portfolio-review"));
+        Assert.Contains("Net-zero", AgentScopePrompts.Load("rebalance"));
+        Assert.Contains("No cash available to deploy", AgentScopePrompts.Load("additional-investments"));
+        Assert.Contains("₹1.25 lakh", AgentScopePrompts.Load("tax-review"));
+        Assert.Contains("exactly 20", AgentScopePrompts.Load("cio-summary"));
+    }
+    [Fact]
     public void BrokerCsvParserIgnoresUnexpectedExtraColumn()
     {
         var csv = """

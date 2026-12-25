@@ -44,6 +44,8 @@ PortfolioReviewRequest contains:
 - Portfolio model
 - Investment scope
 - Income-tax slab
+- Available cash for deployment
+- Default target allocation: LargeCap 50%, Mid and Small Cap 30%, Debt and Gold 20%
 
 The request is defined in:
 src/FolioPulse.AI.Core/Models/PortfolioModels.cs

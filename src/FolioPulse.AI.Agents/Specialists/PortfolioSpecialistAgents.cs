@@ -71,7 +71,7 @@ public sealed class PortfolioReviewAgent : IPortfolioTabAgent
         ];
         var generated = await _chatService.GeneratePointsAsync(
             "Portfolio Review Agent",
-            "Write a concise factual portfolio review. Do not recommend protected or external holdings.",
+            AgentScopePrompts.Load("portfolio-review"),
             GroundingFacts.Serialize(new { request, analysis }),
             10,
             points,
@@ -190,7 +190,7 @@ public sealed class RebalanceAgent : IPortfolioTabAgent
         ];
         var generated = await _chatService.GeneratePointsAsync(
             "Rebalance Agent",
-            "Write only concentration-aware rebalance findings. Do not recommend leverage, margin, naked options, or a ticker outside the verified scope.",
+            AgentScopePrompts.Load("rebalance"),
             GroundingFacts.Serialize(new { request, analysis }),
             10,
             points,
@@ -205,8 +205,7 @@ public sealed class RebalanceAgent : IPortfolioTabAgent
         var buckets = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
         {
             ["LargeCap"] = 0m,
-            ["MidCap"] = 0m,
-            ["SmallCap"] = 0m,
+            ["MidAndSmallCap"] = 0m,
             ["DebtAndGold"] = 0m
         };
 
@@ -228,18 +227,16 @@ public sealed class RebalanceAgent : IPortfolioTabAgent
             sector.Contains("Liquid", StringComparison.OrdinalIgnoreCase))
             return "DebtAndGold";
         if (sector.Contains("Small", StringComparison.OrdinalIgnoreCase) ||
-            holding.Ticker.StartsWith("SMALL", StringComparison.OrdinalIgnoreCase))
-            return "SmallCap";
-        if (sector.Contains("Mid", StringComparison.OrdinalIgnoreCase))
-            return "MidCap";
+            holding.Ticker.StartsWith("SMALL", StringComparison.OrdinalIgnoreCase) ||
+            sector.Contains("Mid", StringComparison.OrdinalIgnoreCase))
+            return "MidAndSmallCap";
         return "LargeCap";
     }
 
     internal static decimal TargetsFor(string name, TargetAllocation targets) => name switch
     {
         "LargeCap" => targets.LargeCapPct,
-        "MidCap" => targets.MidCapPct,
-        "SmallCap" => targets.SmallCapPct,
+        "MidAndSmallCap" => targets.MidAndSmallCapPct,
         "DebtAndGold" => targets.DebtAndGoldPct,
         _ => 0m
     };
@@ -300,7 +297,7 @@ public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
             ];
             var noCashGenerated = await _chatService.GeneratePointsAsync(
                 "Additional Investment Agent",
-                "Return no-cash deployment state only. Do not invent trades or cash.",
+                AgentScopePrompts.Load("additional-investments"),
                 GroundingFacts.Serialize(new { request, analysis }),
                 10,
                 noCash,
@@ -334,7 +331,7 @@ public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
         ];
         var generated = await _chatService.GeneratePointsAsync(
             "Additional Investment Agent",
-            "Write investment-scope and concentration findings only. Do not invent holdings or market prices outside the supplied index scope.",
+            AgentScopePrompts.Load("additional-investments"),
             GroundingFacts.Serialize(new { request, analysis }),
             10,
             points,
@@ -435,7 +432,7 @@ public sealed class LtcgReviewAgent : IPortfolioTabAgent
         ];
         var generated = await _chatService.GeneratePointsAsync(
             "LTCG Review Agent",
-            "Write tax-bucket and holding-period findings using only the verified 365-day rule and 30-day near-boundary facts.",
+            AgentScopePrompts.Load("tax-review"),
             GroundingFacts.Serialize(new { request, analysis }),
             10,
             points,

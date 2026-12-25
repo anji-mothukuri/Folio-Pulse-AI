@@ -94,19 +94,6 @@
                         <label for="available-cash">Available cash for deployment</label>
                         <input id="available-cash" type="number" min="0" step="1000"
                                @bind="AvailableCashForDeployment" @bind:event="oninput" @bind:after="ResetPipeline" />
-
-                        <label for="target-large">Target Large Cap %</label>
-                        <input id="target-large" type="number" min="0" max="100" step="1"
-                               @bind="TargetLargeCapPct" @bind:event="oninput" @bind:after="ResetPipeline" />
-                        <label for="target-mid">Target Mid Cap %</label>
-                        <input id="target-mid" type="number" min="0" max="100" step="1"
-                               @bind="TargetMidCapPct" @bind:event="oninput" @bind:after="ResetPipeline" />
-                        <label for="target-small">Target Small Cap %</label>
-                        <input id="target-small" type="number" min="0" max="100" step="1"
-                               @bind="TargetSmallCapPct" @bind:event="oninput" @bind:after="ResetPipeline" />
-                        <label for="target-debt">Target Debt & Gold %</label>
-                        <input id="target-debt" type="number" min="0" max="100" step="1"
-                               @bind="TargetDebtAndGoldPct" @bind:event="oninput" @bind:after="ResetPipeline" />
                     </div>
                 }
                 else
@@ -305,10 +292,6 @@
     private decimal StockCapPct = 15m;
     private decimal MaxSectorPct = 25m;
     private decimal AvailableCashForDeployment;
-    private decimal TargetLargeCapPct = 60m;
-    private decimal TargetMidCapPct = 20m;
-    private decimal TargetSmallCapPct = 10m;
-    private decimal TargetDebtAndGoldPct = 10m;
     private bool IsRunning;
     private bool DrawerOpen;
     private bool Copied;
@@ -624,11 +607,7 @@
                 InvestmentScope,
                 ApplicableTaxRate,
                 AvailableCashForDeployment,
-                new TargetAllocation(
-                    TargetLargeCapPct,
-                    TargetMidCapPct,
-                    TargetSmallCapPct,
-                    TargetDebtAndGoldPct));
+                new TargetAllocation());
 
             LatestReview = await PortfolioReviewOrchestrator.RunAsync(request);
             GuardrailStatus = "Completed";
