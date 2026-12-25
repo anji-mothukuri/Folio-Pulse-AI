@@ -1,2 +1,5 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FolioPulse.AI.Web/FolioPulse.AI.Web.csproj" />
+  </Folder>
 </Solution>

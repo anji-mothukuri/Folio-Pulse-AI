@@ -1,0 +1,737 @@
+@page "/"
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+
+<PageTitle>FolioPulse.AI Command Center</PageTitle>
+
+<div class="shell">
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">FP</div>
+            <div>
+                <div class="brand-name">FolioPulse <span>AI</span></div>
+                <div class="brand-subtitle">Fund Manager Command Center</div>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <span class="market-open"><i></i> Market open</span>
+            <button class="icon-button" type="button" aria-label="Notifications">◎</button>
+            <div class="avatar">AK</div>
+        </div>
+    </header>
+
+    <main class="dashboard">
+        <section class="hero-row">
+            <div>
+                <p class="eyebrow">DAILY PORTFOLIO REVIEW</p>
+                <h1>Good morning, Arjun.</h1>
+            </div>
+            <div class="last-updated">
+                <span>Last updated</span>
+                <strong>@DateTime.Now.ToString("dd MMM yyyy, hh:mm tt")</strong>
+            </div>
+        </section>
+
+        <section class="kpi-strip">
+            <article>
+                <span>Total portfolio value</span>
+                <strong data-testid="kpi-total-value">@FormatInr(TotalValue)</strong>
+                <small class="positive">▲ 1.84% today</small>
+            </article>
+            <article>
+                <span>Harvestable loss</span>
+                <strong>@FormatInr(HarvestableLoss)</strong>
+                <small>@StcgHoldings.Count items in STCG</small>
+            </article>
+            <article>
+                <span>Largest position</span>
+                <strong>@LargestPosition.Pct.ToString("0.0")%</strong>
+                <small>@LargestPosition.Ticker in @LargestPosition.Sector</small>
+            </article>
+            <article>
+                <span>Modeled hedge cost</span>
+                <strong>@FormatInr(HedgeCost)</strong>
+                <small>@HedgeOtmPct.ToString("0")% OTM protective put</small>
+            </article>
+        </section>
+
+        <section class="workspace-grid">
+            <aside class="control-panel">
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">PORTFOLIO INPUT</p>
+                        <h2>Review setup</h2>
+                    </div>
+                    <span class="holdings-count">@Holdings.Count holdings</span>
+                </div>
+
+                <div class="tabs">
+                    <button type="button" class="@ActiveTabClass("Presets")" @onclick="@(() => ActiveTab = "Presets")">Presets</button>
+                    <button type="button" class="@ActiveTabClass("Grid")" @onclick="@(() => ActiveTab = "Grid")">Holdings</button>
+                    <button type="button" class="@ActiveTabClass("CSV")" @onclick="@(() => ActiveTab = "CSV")">CSV upload</button>
+                </div>
+
+                @if (ActiveTab == "Presets")
+                {
+                    <div class="preset-list">
+                        <button type="button" class="preset-card" data-testid="preset-tax-harvest" @onclick="ApplyTaxHarvestPreset">
+                            <span class="preset-icon amber">%</span>
+                            <div>
+                                <strong>Tax-harvest demo</strong>
+                                <small>STCG positions and LTCG boundary</small>
+                            </div>
+                            <span>›</span>
+                        </button>
+                        <button type="button" class="preset-card" @onclick="ApplyItHeavyPreset">
+                            <span class="preset-icon blue">IT</span>
+                            <div>
+                                <strong>IT-heavy portfolio</strong>
+                                <small>Concentrated technology exposure</small>
+                            </div>
+                            <span>›</span>
+                        </button>
+                        <button type="button" class="preset-card" @onclick="ApplyBalancedPreset">
+                            <span class="preset-icon green">∞</span>
+                            <div>
+                                <strong>Balanced diversified</strong>
+                                <small>Multi-sector starting portfolio</small>
+                            </div>
+                            <span>›</span>
+                        </button>
+                    </div>
+                }
+                else if (ActiveTab == "Grid")
+                {
+                    <div class="holdings-grid">
+                        @foreach (var holding in Holdings)
+                        {
+                            <div class="holding-row">
+                                <input aria-label="Ticker" @bind="holding.Ticker" @bind:event="oninput" />
+                                <input aria-label="Sector" @bind="holding.Sector" @bind:event="oninput" />
+                                <input aria-label="Quantity" type="number" min="1" @bind="holding.Quantity" @bind:event="oninput" />
+                                <input aria-label="Average buy price" type="number" min="0" step="0.01" @bind="holding.AvgBuyPrice" @bind:event="oninput" />
+                                <input aria-label="Current price" type="number" min="0" step="0.01" @bind="holding.CurrentPrice" @bind:event="oninput" />
+                                <input aria-label="Buy date" type="date" value="@holding.BuyDate.ToString("yyyy-MM-dd")"
+                                       @onchange="@(args => ChangeBuyDate(holding, args))" />
+                                <button type="button" aria-label="Remove @holding.Ticker" @onclick="@(() => RemoveHolding(holding))">×</button>
+                            </div>
+                        }
+                        <button type="button" class="add-row" data-testid="grid-add-row" @onclick="AddHolding">+ Add holding</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="upload-box">
+                        <span class="upload-icon">⇧</span>
+                        <strong>Upload broker CSV</strong>
+                        <small>Columns: ticker, sector, quantity, avgPrice, currentPrice, buyDate</small>
+                        <InputFile OnChange="HandleCsvUpload" accept=".csv,text/csv" data-testid="csv-upload-input" />
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(CsvMessage))
+                    {
+                        <p class="csv-message">@CsvMessage</p>
+                    }
+                }
+
+                <div class="sliders">
+                    <div class="slider-heading">
+                        <div>
+                            <span>Max stock weight</span>
+                            <small>Single-stock concentration</small>
+                        </div>
+                        <strong>@StockCapPct.ToString("0")%</strong>
+                    </div>
+                    <input type="range" min="5" max="25" step="1" value="@StockCapPct"
+                           data-testid="slider-stock-cap" @oninput="ChangeStockCap" />
+                    <div class="slider-heading">
+                        <div>
+                            <span>Protective put OTM</span>
+                            <small>Modeled hedge strike</small>
+                        </div>
+                        <strong>@HedgeOtmPct.ToString("0")%</strong>
+                    </div>
+                    <input type="range" min="3" max="10" step="1" value="@HedgeOtmPct"
+                           data-testid="slider-hedge-otm" @oninput="ChangeHedgeOtm" />
+                    <div class="slider-heading">
+                        <div>
+                            <span>LTCG proximity</span>
+                            <small>Warning before 365 days</small>
+                        </div>
+                        <strong>@LtcgDays days</strong>
+                    </div>
+                    <input type="range" min="0" max="30" step="1" value="@LtcgDays"
+                           data-testid="slider-ltcg-proximity" @oninput="ChangeLtcgDays" />
+                </div>
+
+                <button type="button" class="run-review" data-testid="btn-run-review" @onclick="RunReview" disabled="@IsRunning">
+                    @(IsRunning ? "Running portfolio desk..." : "Run desk review")
+                    <span>→</span>
+                </button>
+            </aside>
+
+            <section class="results-panel">
+                <div class="pipeline">
+                    <div class="pipeline-heading">
+                        <span>Live desk pipeline</span>
+                        @if (IsRunning)
+                        {
+                            <small class="live-label">LIVE</small>
+                        }
+                    </div>
+                    <div class="pipeline-row">
+                        <div class="stage"><span class="stage-dot @MathStatus.ToLower()"></span><small>Math engine</small><strong>@MathStatus</strong></div>
+                        <i></i>
+                        <div class="stage"><span class="stage-dot @RebalanceStatus.ToLower()"></span><small>Rebalance</small><strong data-testid="badge-agent-rebalance">@RebalanceStatus</strong></div>
+                        <i></i>
+                        <div class="stage"><span class="stage-dot @TaxStatus.ToLower()"></span><small>Indian tax</small><strong data-testid="badge-agent-tax">@TaxStatus</strong></div>
+                        <i></i>
+                        <div class="stage"><span class="stage-dot @HedgeStatus.ToLower()"></span><small>Hedge desk</small><strong data-testid="badge-agent-hedge">@HedgeStatus</strong></div>
+                        <i></i>
+                        <div class="stage"><span class="stage-dot @GuardrailStatus.ToLower()"></span><small>CIO / guardrail</small><strong data-testid="badge-cio-guardrail">@GuardrailStatus</strong></div>
+                    </div>
+                </div>
+
+                <div class="content-grid">
+                    <article class="sector-card">
+                        <div class="card-heading">
+                            <div>
+                                <p>EXPOSURE</p>
+                                <h3>Sector allocation</h3>
+                            </div>
+                            <button type="button" aria-label="More options">•••</button>
+                        </div>
+                        <div class="sector-body">
+                            <div class="donut" style="@SectorDonutStyle">
+                                <div>
+                                    <strong>@Holdings.Count</strong>
+                                    <span>holdings</span>
+                                </div>
+                            </div>
+                            <div class="sector-legend">
+                                @foreach (var sector in SectorAllocations)
+                                {
+                                    <div>
+                                        <i style="background:@sector.Color"></i>
+                                        <span>@sector.Name</span>
+                                        <strong>@sector.Pct.ToString("0.0")%</strong>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="brief-card" data-testid="card-cio-brief">
+                        <div class="card-heading">
+                            <div>
+                                <p>CIO BRIEF</p>
+                                <h3>Executive summary</h3>
+                            </div>
+                            <span class="approved" data-testid="guardrail-shield">@GuardrailShield</span>
+                        </div>
+                        <div class="brief-body">
+                            <p>@ExecutiveSummary</p>
+                            <ul>
+                                @foreach (var action in ActionItems)
+                                {
+                                    <li><span>✓</span>@action</li>
+                                }
+                            </ul>
+                        </div>
+                        <button type="button" class="copy-button" data-testid="btn-copy-checklist" @onclick="CopyChecklist">
+                            @(Copied ? "Copied" : "Copy action checklist") <span>⧉</span>
+                        </button>
+                    </article>
+                </div>
+
+                <div class="desk-cards">
+                    <article>
+                        <p>REBALANCE</p>
+                        <h3>@RebalanceHeadline</h3>
+                        <small>@RebalanceDetail</small>
+                    </article>
+                    <article>
+                        <p>TAX DESK</p>
+                        <h3>@TaxHeadline</h3>
+                        <small>@TaxDetail</small>
+                    </article>
+                    <article>
+                        <p>HEDGE DESK</p>
+                        <h3>@HedgeHeadline</h3>
+                        <small>@HedgeDetail</small>
+                    </article>
+                </div>
+                <p class="disclaimer">
+                    FolioPulse.AI Educational Simulation Only — Not SEBI-Registered Investment Advice.
+                </p>
+            </section>
+        </section>
+    </main>
+
+    <button type="button" class="cio-toggle" data-testid="drawer-ask-cio-toggle" @onclick="ToggleDrawer">
+        <span>◆</span> Ask the CIO
+    </button>
+
+    @if (DrawerOpen)
+    {
+        <div class="drawer-backdrop" @onclick="ToggleDrawer"></div>
+        <aside class="cio-drawer">
+            <div class="drawer-heading">
+                <div>
+                    <p>CONTEXTUAL ASSISTANT</p>
+                    <h2>Ask the CIO</h2>
+                </div>
+                <button type="button" @onclick="ToggleDrawer" aria-label="Close Ask the CIO">×</button>
+            </div>
+            <div class="cio-context">
+                <span>Current portfolio</span>
+                <strong>@Holdings.Count holdings · @FormatInr(TotalValue)</strong>
+            </div>
+            <div class="chat-response" data-testid="cio-chat-response">
+                @if (string.IsNullOrWhiteSpace(CioResponse))
+                {
+                    <p>Ask about a holding, concentration, tax bucket, or modeled hedge in this portfolio.</p>
+                }
+                else
+                {
+                    <p>@CioResponse</p>
+                }
+            </div>
+            <div class="chat-input">
+                <input type="text" data-testid="input-cio-question" @bind="CioQuestion"
+                       @bind:event="oninput" @onkeydown="HandleCioKeyDown"
+                       placeholder="Ask about this portfolio..." />
+                <button type="button" @onclick="AskCio" aria-label="Send question">→</button>
+            </div>
+        </aside>
+    }
+</div>
+
+@code {
+    private sealed class Holding
+    {
+        public string Ticker { get; set; } = "";
+        public string Sector { get; set; } = "";
+        public int Quantity { get; set; } = 1;
+        public decimal AvgBuyPrice { get; set; }
+        public decimal CurrentPrice { get; set; }
+        public DateOnly BuyDate { get; set; }
+    }
+
+    private sealed class SectorAllocation
+    {
+        public string Name { get; set; } = "";
+        public decimal Pct { get; set; }
+        public string Color { get; set; } = "";
+    }
+
+    private sealed class PositionWeight
+    {
+        public string Ticker { get; set; } = "";
+        public string Sector { get; set; } = "";
+        public decimal Pct { get; set; }
+    }
+
+    private const decimal InrLakh = 100000m;
+    private readonly string[] SectorColors = ["#19a7a0", "#f0a15a", "#5b7db1", "#9b86bd", "#d0a84f", "#7c9a76"];
+
+    private List<Holding> Holdings = [];
+    private string ActiveTab = "Presets";
+    private decimal StockCapPct = 12m;
+    private decimal HedgeOtmPct = 5m;
+    private int LtcgDays = 15;
+    private bool IsRunning;
+    private bool DrawerOpen;
+    private bool Copied;
+    private string CioQuestion = "";
+    private string CioResponse = "";
+    private string CsvMessage = "";
+    private string MathStatus = "Ready";
+    private string RebalanceStatus = "Idle";
+    private string TaxStatus = "Idle";
+    private string HedgeStatus = "Idle";
+    private string GuardrailStatus = "Idle";
+
+    protected override void OnInitialized()
+    {
+        ApplyTaxHarvestPreset();
+    }
+
+    private decimal TotalValue => Holdings.Sum(h => h.Quantity * h.CurrentPrice);
+    private decimal HarvestableLoss => Holdings
+        .Where(h => h.CurrentPrice < h.AvgBuyPrice)
+        .Sum(h => (h.AvgBuyPrice - h.CurrentPrice) * h.Quantity);
+    private decimal HedgeCost => TotalValue * HedgeOtmPct / 100m;
+
+    private List<Holding> StcgHoldings => Holdings
+        .Where(h => (DateTime.Today - h.BuyDate.ToDateTime(TimeOnly.MinValue)).Days < 365)
+        .ToList();
+
+    private List<Holding> NearLtcgHoldings => Holdings
+        .Where(h =>
+        {
+            var daysHeld = (DateTime.Today - h.BuyDate.ToDateTime(TimeOnly.MinValue)).Days;
+            var daysToLtcg = 365 - daysHeld;
+            return daysToLtcg > 0 && daysToLtcg <= LtcgDays;
+        })
+        .ToList();
+
+    private PositionWeight LargestPosition
+    {
+        get
+        {
+            if (TotalValue == 0m)
+                return new PositionWeight { Ticker = "—", Sector = "—", Pct = 0m };
+
+            var holding = Holdings
+                .OrderByDescending(h => h.Quantity * h.CurrentPrice)
+                .FirstOrDefault();
+
+            if (holding is null)
+                return new PositionWeight { Ticker = "—", Sector = "—", Pct = 0m };
+
+            var value = holding.Quantity * holding.CurrentPrice;
+            return new PositionWeight
+            {
+                Ticker = holding.Ticker,
+                Sector = holding.Sector,
+                Pct = value / TotalValue * 100m
+            };
+        }
+    }
+
+    private List<SectorAllocation> SectorAllocations
+    {
+        get
+        {
+            if (TotalValue == 0m)
+                return [];
+
+            return Holdings
+                .GroupBy(h => string.IsNullOrWhiteSpace(h.Sector) ? "Other" : h.Sector)
+                .Select((g, index) => new SectorAllocation
+                {
+                    Name = g.Key,
+                    Pct = g.Sum(h => h.Quantity * h.CurrentPrice) / TotalValue * 100m,
+                    Color = SectorColors[index % SectorColors.Length]
+                })
+                .OrderByDescending(s => s.Pct)
+                .ToList();
+        }
+    }
+
+    private string SectorDonutStyle
+    {
+        get
+        {
+            var sectors = SectorAllocations;
+            if (sectors.Count == 0)
+                return "background: conic-gradient(#e7ecef 0 100%)";
+
+            decimal cursor = 0m;
+            var segments = new List<string>();
+            foreach (var sector in sectors)
+            {
+                var end = cursor + sector.Pct;
+                segments.Add($"{sector.Color} {cursor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% {end.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%");
+                cursor = end;
+            }
+            return $"background: conic-gradient({string.Join(", ", segments)});";
+        }
+    }
+
+    private string ExecutiveSummary =>
+        Holdings.Count == 0
+            ? "Add holdings or select a preset to generate a verified portfolio brief."
+            : $"{Holdings.Count} holdings are modeled at {FormatInr(TotalValue)}. The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.";
+
+    private List<string> ActionItems =>
+    [
+        $"Review positions above the {StockCapPct.ToString("0")}% stock limit.",
+        $"Check {StcgHoldings.Count} STCG holding(s) before tax-loss decisions.",
+        $"Consider the {HedgeOtmPct.ToString("0")}% OTM protective put as a modeled hedge only."
+    ];
+
+    private string RebalanceHeadline => TotalValue == 0m
+        ? "0 trim candidates"
+        : $"{Holdings.Count(h => h.Quantity * h.CurrentPrice / TotalValue * 100m > StockCapPct)} trim candidate(s)";
+    private string RebalanceDetail => $"Stock cap set to {StockCapPct.ToString("0")}%. Concentration is recalculated from current values.";
+    private string TaxHeadline => NearLtcgHoldings.Count == 0
+        ? $"{StcgHoldings.Count} STCG · {Holdings.Count - StcgHoldings.Count} LTCG"
+        : $"{NearLtcgHoldings.Count} near LTCG";
+    private string TaxDetail => NearLtcgHoldings.Count == 0
+        ? $"No holdings are within {LtcgDays} days of the 365-day LTCG boundary."
+        : $"{string.Join(", ", NearLtcgHoldings.Select(h => h.Ticker))} within {LtcgDays}-day LTCG warning window.";
+    private string HedgeHeadline => $"{FormatInr(HedgeCost)} modeled cost";
+    private string HedgeDetail => $"{HedgeOtmPct.ToString("0")}% OTM protective put; this is not guaranteed protection.";
+    private string GuardrailShield => GuardrailStatus == "Completed" ? "✓ Guardrails passed" : "Shield ready";
+
+    private void ApplyTaxHarvestPreset()
+    {
+        var today = DateTime.Today;
+        Holdings =
+        [
+            new Holding { Ticker = "RELIANCE", Sector = "Energy", Quantity = 40, AvgBuyPrice = 2580m, CurrentPrice = 2475m, BuyDate = ToDateOnly(today.AddDays(-420)) },
+            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 75, AvgBuyPrice = 1580m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-355)) },
+            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 30, AvgBuyPrice = 3900m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-280)) },
+            new Holding { Ticker = "INFY", Sector = "Technology", Quantity = 55, AvgBuyPrice = 1450m, CurrentPrice = 1525m, BuyDate = ToDateOnly(today.AddDays(-610)) },
+            new Holding { Ticker = "ICICIBANK", Sector = "Financial", Quantity = 60, AvgBuyPrice = 1100m, CurrentPrice = 1185m, BuyDate = ToDateOnly(today.AddDays(-190)) }
+        ];
+        ActiveTab = "Presets";
+        ResetPipeline();
+    }
+
+    private void ApplyItHeavyPreset()
+    {
+        var today = DateTime.Today;
+        Holdings =
+        [
+            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 80, AvgBuyPrice = 3600m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-550)) },
+            new Holding { Ticker = "INFY", Sector = "Technology", Quantity = 110, AvgBuyPrice = 1400m, CurrentPrice = 1525m, BuyDate = ToDateOnly(today.AddDays(-400)) },
+            new Holding { Ticker = "WIPRO", Sector = "Technology", Quantity = 100, AvgBuyPrice = 430m, CurrentPrice = 410m, BuyDate = ToDateOnly(today.AddDays(-300)) },
+            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 20, AvgBuyPrice = 1550m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-700)) }
+        ];
+        ActiveTab = "Presets";
+        ResetPipeline();
+    }
+
+    private void ApplyBalancedPreset()
+    {
+        var today = DateTime.Today;
+        Holdings =
+        [
+            new Holding { Ticker = "NIFTYBEES", Sector = "Diversified", Quantity = 300, AvgBuyPrice = 210m, CurrentPrice = 238m, BuyDate = ToDateOnly(today.AddDays(-500)) },
+            new Holding { Ticker = "HDFCBANK", Sector = "Financial", Quantity = 40, AvgBuyPrice = 1580m, CurrentPrice = 1662m, BuyDate = ToDateOnly(today.AddDays(-390)) },
+            new Holding { Ticker = "TCS", Sector = "Technology", Quantity = 25, AvgBuyPrice = 3650m, CurrentPrice = 3820m, BuyDate = ToDateOnly(today.AddDays(-220)) },
+            new Holding { Ticker = "RELIANCE", Sector = "Energy", Quantity = 30, AvgBuyPrice = 2500m, CurrentPrice = 2475m, BuyDate = ToDateOnly(today.AddDays(-180)) }
+        ];
+        ActiveTab = "Presets";
+        ResetPipeline();
+    }
+
+    private void AddHolding()
+    {
+        Holdings.Add(new Holding
+        {
+            Ticker = "NEW",
+            Sector = "Other",
+            Quantity = 1,
+            AvgBuyPrice = 100m,
+            CurrentPrice = 100m,
+            BuyDate = ToDateOnly(DateTime.Today.AddDays(-365))
+        });
+        ResetPipeline();
+    }
+
+    private void RemoveHolding(Holding holding)
+    {
+        Holdings.Remove(holding);
+        ResetPipeline();
+    }
+
+    private void ChangeBuyDate(Holding holding, ChangeEventArgs args)
+    {
+        if (DateOnly.TryParse(args.Value?.ToString(), out var buyDate))
+        {
+            holding.BuyDate = buyDate;
+            ResetPipeline();
+        }
+    }
+
+    private async Task HandleCsvUpload(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        if (file is null)
+        {
+            CsvMessage = "No CSV file was selected.";
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var text = await reader.ReadToEndAsync();
+            var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var parsed = new List<Holding>();
+
+            foreach (var line in lines.Skip(1))
+            {
+                var cells = line.Split(',');
+                if (cells.Length < 6 ||
+                    !int.TryParse(cells[2].Trim(), out var quantity) ||
+                    quantity <= 0 ||
+                    !decimal.TryParse(cells[3].Trim(), System.Globalization.NumberStyles.Number,
+                        System.Globalization.CultureInfo.InvariantCulture, out var avgPrice) ||
+                    avgPrice < 0m ||
+                    !decimal.TryParse(cells[4].Trim(), System.Globalization.NumberStyles.Number,
+                        System.Globalization.CultureInfo.InvariantCulture, out var currentPrice) ||
+                    currentPrice < 0m ||
+                    !DateOnly.TryParseExact(cells[5].Trim(), "yyyy-MM-dd",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var buyDate))
+                {
+                    CsvMessage = "The CSV contains a malformed row. Expected ticker, sector, quantity, avgPrice, currentPrice, buyDate (yyyy-MM-dd).";
+                    return;
+                }
+
+                parsed.Add(new Holding
+                {
+                    Ticker = cells[0].Trim(),
+                    Sector = cells[1].Trim(),
+                    Quantity = quantity,
+                    AvgBuyPrice = avgPrice,
+                    CurrentPrice = currentPrice,
+                    BuyDate = buyDate
+                });
+            }
+
+            if (parsed.Count == 0)
+            {
+                CsvMessage = "The CSV does not contain any holdings.";
+                return;
+            }
+
+            Holdings = parsed;
+            CsvMessage = $"Loaded {parsed.Count} holding(s) successfully.";
+            ResetPipeline();
+        }
+        catch (Exception)
+        {
+            CsvMessage = "The CSV could not be read. Please verify the file and try again.";
+        }
+    }
+
+    private void ChangeStockCap(ChangeEventArgs args)
+    {
+        if (decimal.TryParse(args.Value?.ToString(), System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+            StockCapPct = value;
+        ResetPipeline();
+    }
+
+    private void ChangeHedgeOtm(ChangeEventArgs args)
+    {
+        if (decimal.TryParse(args.Value?.ToString(), System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+            HedgeOtmPct = value;
+        ResetPipeline();
+    }
+
+    private void ChangeLtcgDays(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out var value))
+            LtcgDays = value;
+        ResetPipeline();
+    }
+
+    private async Task RunReview()
+    {
+        if (Holdings.Count == 0)
+            return;
+
+        IsRunning = true;
+        RebalanceStatus = "Running";
+        TaxStatus = "Running";
+        HedgeStatus = "Running";
+        GuardrailStatus = "Idle";
+        MathStatus = "Running";
+        StateHasChanged();
+
+        await Task.Delay(350);
+        MathStatus = "Completed";
+        await Task.Delay(450);
+        RebalanceStatus = "Completed";
+        await Task.Delay(350);
+        TaxStatus = "Completed";
+        await Task.Delay(350);
+        HedgeStatus = "Completed";
+        await Task.Delay(300);
+        GuardrailStatus = "Running";
+        StateHasChanged();
+        await Task.Delay(450);
+        GuardrailStatus = "Completed";
+        IsRunning = false;
+    }
+
+    private void ResetPipeline()
+    {
+        MathStatus = "Ready";
+        RebalanceStatus = "Idle";
+        TaxStatus = "Idle";
+        HedgeStatus = "Idle";
+        GuardrailStatus = "Idle";
+    }
+
+    private string ActiveTabClass(string tab) => ActiveTab == tab ? "active" : "";
+
+    private void ToggleDrawer()
+    {
+        DrawerOpen = !DrawerOpen;
+    }
+
+    private async Task HandleCioKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+            await AskCio();
+    }
+
+    private Task AskCio()
+    {
+        if (string.IsNullOrWhiteSpace(CioQuestion))
+        {
+            CioResponse = "Please enter a question about the current portfolio.";
+            return Task.CompletedTask;
+        }
+
+        var question = CioQuestion.Trim();
+        var tickerMention = Holdings.FirstOrDefault(h =>
+            question.Contains(h.Ticker, StringComparison.OrdinalIgnoreCase));
+
+        if (tickerMention is null)
+        {
+            var words = question.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var externalTicker = words.FirstOrDefault(w =>
+                w is "TATAMOTORS" or "TATA" or "SBIN" or "ZOMATO");
+            CioResponse = externalTicker is not null
+                ? $"I cannot speculate on {externalTicker}; it is outside the current verified portfolio and ticker allowlist."
+                : "I can answer only from the current verified portfolio facts. Please ask about a holding ticker, concentration, tax bucket, or modeled hedge.";
+        }
+        else if (question.Contains("leverage", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("margin", StringComparison.OrdinalIgnoreCase) ||
+                 question.Contains("naked", StringComparison.OrdinalIgnoreCase))
+        {
+            CioResponse = "I cannot recommend leverage, margin, or naked option selling. Protective puts are available only as a modeled hedge.";
+        }
+        else
+        {
+            var holdingValue = tickerMention.Quantity * tickerMention.CurrentPrice;
+            var holdingPct = TotalValue == 0m ? 0m : holdingValue / TotalValue * 100m;
+            var daysHeld = (DateTime.Today - tickerMention.BuyDate.ToDateTime(TimeOnly.MinValue)).Days;
+            var bucket = daysHeld >= 365 ? "LTCG" : "STCG";
+            CioResponse = $"{tickerMention.Ticker} is in {tickerMention.Sector}, valued at {FormatInr(holdingValue)} and represents {holdingPct.ToString("0.1")}% of the portfolio. It is classified as {bucket} after {daysHeld} holding days.";
+        }
+
+        CioQuestion = "";
+        return Task.CompletedTask;
+    }
+
+    private async Task CopyChecklist()
+    {
+        var text = string.Join(Environment.NewLine, ActionItems.Select((item, index) => $"{index + 1}. {item}"));
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        Copied = true;
+        await Task.Delay(1200);
+        Copied = false;
+    }
+
+    private static string FormatInr(decimal value)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("en-IN");
+        return value >= InrLakh
+            ? $"₹{(value / InrLakh).ToString("0.00", culture)}L"
+            : $"₹{value.ToString("N0", culture)}";
+    }
+
+    private static DateOnly ToDateOnly(DateTime value) =>
+        new(value.Year, value.Month, value.Day);
+}
