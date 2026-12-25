@@ -7,4 +7,9 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../FolioPulse.AI.Core/FolioPulse.AI.Core.csproj" />
+    <ProjectReference Include="../FolioPulse.AI.Agents/FolioPulse.AI.Agents.csproj" />
+  </ItemGroup>
+
 </Project>

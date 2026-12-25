@@ -43,8 +43,8 @@ For every test request:
 Use `data-testid` attributes as the primary locator strategy. The required hooks include:
 
 - Inputs: `preset-tax-harvest`, `grid-add-row`, `csv-upload-input`.
-- Sliders and actions: `slider-stock-cap`, `slider-hedge-otm`, `slider-ltcg-proximity`, `btn-run-review`.
-- Pipeline: `badge-agent-rebalance`, `badge-agent-tax`, `badge-agent-hedge`, `badge-cio-guardrail`.
+- Portfolio inputs: `slider-stock-cap`, `select-sector-weight`, `select-portfolio-model`, `select-investment-scope`, `select-tax-rate`, `btn-run-review`.
+- Output tabs: `tab-rebalance`, `tab-investments`, `tab-ltcg`, `tab-cio-summary`.
 - Outputs: `kpi-total-value`, `card-cio-brief`, `guardrail-shield`, `btn-copy-checklist`.
 - Chat: `drawer-ask-cio-toggle`, `input-cio-question`, `cio-chat-response`.
 
@@ -58,11 +58,9 @@ Implement and maintain tests for at least:
 
 - Click `preset-tax-harvest`.
 - Set `slider-stock-cap` to a boundary value.
-- Set `slider-hedge-otm` and verify a deterministic hedge recalculation.
-- Set `slider-ltcg-proximity` and verify near-LTCG messaging.
 - Click `btn-run-review`.
-- Verify the Rebalance, Tax, Hedge, and CIO/Guardrail badges reach completed or a documented retry/failure state.
-- Verify STCG/LTCG and concentration content appears in the relevant cards.
+- Verify Rebalance, Additional Investments, LTCG Review, and CIO Summary tabs have agent-specific content.
+- Verify the CIO Summary tab contains exactly 20 bullet points.
 
 ### Inline Holdings Grid
 

@@ -43,26 +43,24 @@ The `Models`, `Services`, `Interfaces`, `Orchestration`, `Specialists`, and `Gua
 Use the following domain concepts consistently:
 
 - `StrategyParameters`
-  - `MaxSingleStockPct`: stock concentration limit; UI range 5–25%.
-  - `MaxSectorPct`: sector concentration limit; UI range 15–40%.
-  - `HedgeOtmPct`: protective put OTM percentage; UI range 3–10%.
-  - `LtcgProximityWarningDays`: LTCG warning window; UI range 0–30 days.
+  - `MaxSingleStockPct`: stock concentration limit; dropdown values 5, 10, 15, 20, 25, or 30 percent.
+  - `MaxSectorPct`: sector concentration limit; dropdown values 15, 20, 25, 30, 35, or 40.
+  - `IncomeTaxSlab`: Nil, 10%, 20%, or 30 percent.
 - `EquityHolding`
   - Ticker, sector, quantity, average buy price, current price, and buy date.
 - `TaxHarvestItem`
-  - Holding period, STCG/LTCG bucket, days to LTCG, near-LTCG boundary, unrealized P&L, and harvest candidate status.
-- `PipelineProgress`
-  - Tracks Math Engine, Rebalance, Tax, Hedge, and CIO/Guardrail stages.
-- `DailyFundBrief`
-  - Rebalance commentary, tax commentary, hedge commentary, executive summary, guardrail attempts, pass/fail status, and disclaimer.
+  - Holding period, STCG/LTCG bucket, near-LTCG boundary, unrealized P&L, and harvest candidate status.
+- `AgentTabOutput`
+  - Tab name and a structured list of grounded output points.
+- `PortfolioReviewResult`
+  - Portfolio Review, Rebalance, Additional Investments, LTCG Review, and CIO Summary outputs.
 
 ## Financial Rules
 
 - Indian tax buckets are based on holding age:
   - STCG: fewer than 365 holding days.
   - LTCG: at least 365 holding days.
-- The LTCG proximity check must use `LtcgProximityWarningDays`.
-- Example: a holding with 355 holding days and a 15-day warning window has 10 days remaining and must be flagged near the LTCG boundary.
+- A 355-day holding is 10 days from the LTCG boundary and should be flagged near LTCG.
 - Financial calculations must be deterministic and testable in `FolioPulse.AI.Core`.
 - AI agents may summarize or explain facts, but must not calculate or invent portfolio values, tax rules, allocation targets, or holdings.
 - A rebalancing decision must be consistent with the supplied strategy parameters and deterministic analysis result.
@@ -75,21 +73,18 @@ See [docs/architecture.md](/workspaces/Folio-Pulse-AI/docs/architecture.md) for 
 The end-to-end flow is:
 
 1. Blazor publishes a portfolio review request.
-2. The deterministic C# engine calculates allocations, STCG/LTCG status, concentration, and hedge facts.
-3. Rebalance, Tax, and Hedging specialist agents run concurrently.
-4. The CIO maker synthesizes one executive brief.
-5. The guardrail checker validates ticker allowlists, prohibited recommendations, and leverage/naked-option rules.
-6. Guardrail failures allow a bounded retry loop, with a maximum of two retries.
-7. The UI displays the final brief or a compliance withholding result.
-
-Use `IProgress<PipelineProgress>` for live UI status updates. Preserve concurrent execution with `Task.WhenAll`; do not serialize specialist calls unless a technical constraint requires it.
+2. The deterministic C# engine calculates allocations, STCG/LTCG status, and stock/sector concentration facts.
+3. The Portfolio Review, Rebalance, Additional Investment, and LTCG Review specialist agents run concurrently with `Task.WhenAll`.
+4. Each specialist writes only to its dedicated portfolio-output tab.
+5. The CIO Summary agent consolidates the four specialist outputs into exactly 20 concise points.
+6. The guardrail checker validates ticker allowlists, prohibited recommendations, and leverage/naked-option rules.
+7. Agent or guardrail failures are shown explicitly; they are never replaced with fabricated success.
 
 ## AI Safety and Grounding
 
 - AI responses must be grounded only in verified `DeterministicAnalysisResult` data.
 - The "Ask the CIO" drawer must refuse or avoid speculation about tickers outside the allowed portfolio/ticker set.
 - Never recommend leverage, margin, naked option selling, or other unprotected derivatives.
-- Protective puts may be described only as a modeled hedge; never present them as guaranteed protection.
 - If facts are missing or ambiguous, state uncertainty instead of inventing values.
 - Preserve the educational disclaimer in user-facing summaries and final briefs.
 - Safety behavior is a product requirement, not merely prompt text; add evaluations and deterministic checks where possible.
@@ -111,11 +106,12 @@ Treat guardrail verdicts as structured data, with attempts and pass/fail status 
 
 The Blazor command center should contain:
 
-1. Three input methods: presets, editable holdings grid, and broker CSV upload.
-2. What-if sliders for stock cap, OTM hedge, and LTCG proximity.
-3. Live status badges for specialist and guardrail stages.
-4. KPI cards, sector concentration visualization, copy-ready action checklists, and CIO brief.
-5. A contextual "Ask the CIO" slide-out drawer.
+1. Editable holdings grid and broker CSV upload for portfolio input.
+2. Portfolio model, investment scope, income-tax slab, stock-weight, and sector-weight dropdowns in one setup block.
+3. A 3-card KPI row with compact, non-truncated values.
+4. Portfolio Review, Rebalance Suggestions, Additional Investments, LTCG Review, and CIO Summary output tabs.
+5. Sector allocation and individual stock-weight visualizations that update for the active tab.
+6. A copy-ready CIO brief and contextual "Ask the CIO" slide-out drawer.
 
 Use explicit stable test hooks for browser automation.
 
@@ -125,12 +121,15 @@ Required test IDs include:
 - `grid-add-row`
 - `csv-upload-input`
 - `slider-stock-cap`
-- `slider-hedge-otm`
+- `select-sector-weight`
+- `select-portfolio-model`
+- `select-investment-scope`
+- `select-tax-rate`
+- `tab-rebalance`
+- `tab-investments`
+- `tab-ltcg`
+- `tab-cio-summary`
 - `btn-run-review`
-- `badge-agent-rebalance`
-- `badge-agent-tax`
-- `badge-agent-hedge`
-- `badge-cio-guardrail`
 - `kpi-total-value`
 - `card-cio-brief`
 - `guardrail-shield`
@@ -153,8 +152,8 @@ The repository should not rely on nondeterministic AI output for functional asse
 
 Important scenarios include:
 
-- 355-day holding with 15-day LTCG warning.
-- Lowering max stock concentration from 12% to 8% changes an 11% holding from HOLD to TRIM.
+- 355-day holding within 30 days of the LTCG boundary.
+- Lowering max stock concentration changes an over-cap holding from HOLD to TRIM.
 - A ticker not in the allowlist is refused in Ask the CIO.
 - Tax-harvest preset, stock-cap slider, run review, and STCG output work end to end.
 - Adding a row to the holdings grid updates deterministic KPI values.

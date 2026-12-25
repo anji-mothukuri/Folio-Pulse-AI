@@ -29,19 +29,18 @@ Follow this plan in order. Finish and verify each phase before moving to the nex
 
 1. Implement portfolio valuation and allocation calculations.
 2. Implement STCG/LTCG classification using 365 holding days.
-3. Implement near-LTCG calculations using `LtcgProximityWarningDays`.
+3. Implement a 30-day near-LTCG review window and the 365-day boundary.
 4. Implement concentration checks using max stock and sector parameters.
-5. Implement protective-put hedge facts using the configured OTM percentage.
-6. Return a structured `DeterministicAnalysisResult` without AI or external service dependencies.
-7. Add boundary tests for 364/365 days, stock/sector thresholds, and hedge calculations.
+5. Return a structured `DeterministicAnalysisResult` without AI or external service dependencies.
+6. Add boundary tests for 364/365 days and stock/sector thresholds.
 
 ### Phase 3: Agent Contracts and Specialist Services
 
-1. Implement Rebalance, Tax, and Hedging specialist services.
+1. Implement Portfolio Review, Rebalance, Additional Investment, and LTCG Review specialist services.
 2. Use Microsoft.Extensions.AI chat clients only through injected abstractions.
 3. Serialize only the verified facts required by each specialist prompt.
 4. Never allow a specialist to calculate or invent portfolio values.
-5. Implement live status reporting for each specialist stage.
+5. Expose each specialist result through a typed tab output.
 6. Add deterministic orchestration tests with mocked chat responses.
 
 ### Phase 4: CIO Maker and Guardrails
@@ -59,20 +58,20 @@ Follow this plan in order. Finish and verify each phase before moving to the nex
 
 ### Phase 5: Orchestrator
 
-1. Publish an initial pipeline state through `IProgress<PipelineProgress>`.
-2. Run Rebalance, Tax, and Hedge tasks concurrently with `Task.WhenAll`.
-3. Aggregate results into the CIO maker.
-4. Run maker-checker validation.
-5. Update statuses for running, completed, retrying, failed, and final guardrail outcomes.
+1. Run Portfolio Review, Rebalance, Additional Investment, and LTCG Review tasks concurrently with `Task.WhenAll`.
+2. Pass each specialist result only to its matching output tab.
+3. Run the CIO Summary agent after all specialist tasks complete.
+4. Produce exactly 20 CIO synthesis points as a typed result.
+5. Run guardrail validation and surface retry/failure outcomes explicitly.
 6. Implement `AskCioFollowUpAsync` using only the current `DeterministicAnalysisResult`.
 
 ### Phase 6: Blazor Command Center
 
 1. Create the dashboard page in `FolioPulse.AI.Web/Components/Pages`.
-2. Add preset, editable grid, and broker CSV input paths.
-3. Add stock cap, hedge OTM, and LTCG proximity controls.
-4. Add live pipeline status badges.
-5. Add KPI cards, sector visualization, desk cards, copy checklist, and guardrail status.
+2. Add editable grid and broker CSV input paths.
+3. Add portfolio model, index scope, income-tax slab, stock-weight, and sector-weight dropdowns.
+4. Add KPI cards, tab-specific agent outputs, and projected stock/sector visualizations.
+5. Add copy checklist and guardrail status.
 6. Add the contextual Ask the CIO drawer.
 7. Add every `data-testid` listed in the repository context.
 8. Keep UI state responsive and use stable models for loading/error states.

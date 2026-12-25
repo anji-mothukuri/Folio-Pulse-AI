@@ -1,0 +1,26 @@
+using FolioPulse.AI.Core.Models;
+
+namespace FolioPulse.AI.Core.Interfaces;
+
+public interface IPortfolioTabAgent
+{
+    string TabName { get; }
+    Task<AgentTabOutput> AnalyzeAsync(
+        PortfolioReviewRequest request,
+        CancellationToken cancellationToken = default);
+}
+
+public interface ICioSummaryAgent
+{
+    Task<AgentTabOutput> ConsolidateAsync(
+        PortfolioReviewRequest request,
+        IReadOnlyList<AgentTabOutput> specialistOutputs,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IPortfolioReviewOrchestrator
+{
+    Task<PortfolioReviewResult> RunAsync(
+        PortfolioReviewRequest request,
+        CancellationToken cancellationToken = default);
+}

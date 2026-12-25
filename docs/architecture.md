@@ -1,6 +1,6 @@
 # Architecture
 
-FolioPulse.AI uses a Blazor command center to collect portfolio and strategy inputs, a deterministic C# financial engine to calculate verified facts, concurrent AI specialists to interpret those facts, and a maker-checker loop to enforce guardrails before producing a brief.
+FolioPulse.AI uses a Blazor command center to collect portfolio and strategy inputs, a deterministic C# financial engine to calculate verified facts, four concurrent specialist agents for dedicated output tabs, and a CIO synthesis agent that consolidates all findings.
 
 ## Application and Data Flow
 
@@ -12,50 +12,50 @@ flowchart TD
         PRESET[1-Click Presets]
         GRID[Editable Holdings Grid]
         CSV[Broker CSV Upload]
-        SLIDER[What-If Strategy Sliders]
+        STRATEGY[Stock/Sector Weight Dropdowns]
     end
 
     UI --> PRESET
     UI --> GRID
     UI --> CSV
-    UI --> SLIDER
+    UI --> STRATEGY
 
     PRESET --> CTX[Portfolio and Strategy Context]
     GRID --> CTX
     CSV --> CTX
-    SLIDER --> CTX
+    STRATEGY --> CTX
 
     CTX --> ENGINE[Deterministic C# Financial Engine]
     ENGINE --> FACTS[Deterministic Analysis Result]
 
     FACTS --> ORCH[Fund Manager Orchestrator]
-    SLIDER --> ORCH
+    STRATEGY --> ORCH
 
-    ORCH -->|Task.WhenAll| RB[Rebalance Specialist]
-    ORCH -->|Task.WhenAll| TAX[Indian Tax Specialist]
-    ORCH -->|Task.WhenAll| HEDGE[Derivatives/Hedge Specialist]
+    ORCH -->|Task.WhenAll| REVIEW[Portfolio Review Agent]
+    ORCH -->|Task.WhenAll| RB[Rebalance Agent]
+    ORCH -->|Task.WhenAll| INVEST[Additional Investment Agent]
+    ORCH -->|Task.WhenAll| LTCG[LTCG Review Agent]
 
-    RB --> FINDINGS[Aggregated Desk Findings]
-    TAX --> FINDINGS
-    HEDGE --> FINDINGS
+    REVIEW --> REVIEWTAB[Portfolio Review Tab]
+    RB --> RBTAB[Rebalance Suggestions Tab]
+    INVEST --> INVESTTAB[Additional Investments Tab]
+    LTCG --> LTCGTAB[LTCG Review Tab]
 
-    FINDINGS --> CIO[CIO Maker]
+    REVIEWTAB --> CIO[CIO Summary Agent]
+    RBTAB --> CIO
+    INVESTTAB --> CIO
+    LTCGTAB --> CIO
     FACTS --> CIO
-    SLIDER --> CIO
-    CIO --> DRAFT[Draft Executive Brief]
+    CIO --> CIOTAB[CIO Summary Tab]
 
-    DRAFT --> CHECK[Guardrail Checker]
-    FACTS --> CHECK
-    CHECK -->|Approved| RESULT[Approved Daily Fund Brief]
-    CHECK -->|Violations and retries remaining| RETRY[Retry with Feedback]
-    RETRY --> CIO
-    CHECK -->|Retry limit exceeded| WITHHELD[Brief Withheld]
-
-    RESULT --> DASH[Executive Dashboard]
-    WITHHELD --> DASH
-    DASH --> KPIs[KPI Strip]
-    DASH --> CHART[Sector Concentration Chart]
-    DASH --> CARDS[Desk Findings and Checklist]
+    REVIEWTAB --> DASH[Executive Dashboard]
+    RBTAB --> DASH
+    INVESTTAB --> DASH
+    LTCGTAB --> DASH
+    CIOTAB --> DASH
+    DASH --> KPIS[KPI Strip]
+    DASH --> CHART[Projected Sector Allocation Graph]
+    DASH --> STOCKS[Projected Individual Stock Weight Graph]
     DASH --> QAIO[Ask the CIO Drawer]
 
     FACTS --> QAIO
@@ -79,24 +79,21 @@ flowchart TD
 
 | Component | Responsibility |
 |---|---|
-| Blazor Command Center | Collects presets, holdings, CSV data, and what-if parameters; reports live pipeline status. |
-| Deterministic C# Engine | Calculates allocations, STCG/LTCG status, concentration, and protective-put facts. |
-| Specialist Agents | Interpret only facts supplied for rebalance, tax, and hedge analysis. |
-| CIO Maker | Synthesizes specialist findings into an executive brief. |
+| Blazor Command Center | Collects holdings/CSV data and portfolio model, index scope, tax slab, stock cap, and sector cap inputs. |
+| Deterministic C# Engine | Calculates allocations, STCG/LTCG status, and stock/sector concentration facts. |
+| Portfolio Review Agent | Produces the Portfolio Review tab output. |
+| Rebalance Agent | Produces rebalance suggestions and concentration findings. |
+| Additional Investment Agent | Produces suggestions constrained to the selected index scope. |
+| LTCG Review Agent | Produces STCG/LTCG classification and 365-day boundary findings. |
+| CIO Summary Agent | Consolidates all four specialist outputs into exactly 20 concise points. |
 | Guardrail Checker | Validates allowlisted tickers, prohibited leverage, naked options, and factual consistency. |
 | Ask the CIO | Answers follow-up questions strictly from the current verified portfolio snapshot. |
 | Test Suites | Verify deterministic calculations, AI grounding/safety, and interactive browser behavior. |
 
-## Live Pipeline States
+## Agent Execution
 
-The UI receives `IProgress<PipelineProgress>` updates and displays:
+After a portfolio review is submitted, `IPortfolioReviewOrchestrator` invokes the Portfolio Review, Rebalance, Additional Investment, and LTCG Review agents concurrently with `Task.WhenAll`. Each agent receives the same typed `PortfolioReviewRequest` and returns a typed `AgentTabOutput`.
 
-```text
-Idle -> Running -> Completed
-                    |
-                    +-> Retrying -> Completed
-                    |
-                    +-> Failed
-```
+When the specialist tasks complete, the CIO Summary agent receives all specialist outputs and produces a 20-point synthesis. The result is exposed to the UI as `PortfolioReviewResult`; tab navigation reads only the matching agent output.
 
-The status pipeline covers the math engine, rebalance agent, tax agent, hedge agent, and CIO/guardrail stage. A specialist failure should be shown explicitly rather than replaced with an inferred successful result.
+An agent failure must be represented as an explicit tab error state. It must not be replaced by fabricated successful findings.

@@ -1,6 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 @inject IJSRuntime JS
+@inject IPortfolioReviewOrchestrator PortfolioReviewOrchestrator
 
 <PageTitle>FolioPulse.AI Command Center</PageTitle>
 
@@ -154,10 +155,10 @@
 
                 <div class="output-tabs">
                     <button type="button" class="@OutputTabClass("Review")" @onclick="@(() => ActiveOutputTab = "Review")">Portfolio review</button>
-                    <button type="button" class="@OutputTabClass("Rebalance")" @onclick="@(() => ActiveOutputTab = "Rebalance")">Rebalance suggestions</button>
-                    <button type="button" class="@OutputTabClass("Investments")" @onclick="@(() => ActiveOutputTab = "Investments")">Additional investments</button>
-                    <button type="button" class="@OutputTabClass("Ltcg")" @onclick="@(() => ActiveOutputTab = "Ltcg")">LTCG review</button>
-                    <button type="button" class="@OutputTabClass("Cio")" @onclick="@(() => ActiveOutputTab = "Cio")">CIO summary</button>
+                    <button type="button" data-testid="tab-rebalance" class="@OutputTabClass("Rebalance")" @onclick="@(() => ActiveOutputTab = "Rebalance")">Rebalance suggestions</button>
+                    <button type="button" data-testid="tab-investments" class="@OutputTabClass("Investments")" @onclick="@(() => ActiveOutputTab = "Investments")">Additional investments</button>
+                    <button type="button" data-testid="tab-ltcg" class="@OutputTabClass("Ltcg")" @onclick="@(() => ActiveOutputTab = "Ltcg")">LTCG review</button>
+                    <button type="button" data-testid="tab-cio-summary" class="@OutputTabClass("Cio")" @onclick="@(() => ActiveOutputTab = "Cio")">CIO summary</button>
                 </div>
 
                 <div class="content-grid">
@@ -311,6 +312,7 @@
     private string CioResponse = "";
     private string CsvMessage = "";
     private string GuardrailStatus = "Idle";
+    private PortfolioReviewResult? LatestReview;
 
     protected override void OnInitialized()
     {
@@ -525,66 +527,11 @@
 
     private List<string> OutputItems => ActiveOutputTab switch
     {
-        "Cio" => [
-            $"The preferred strategy is {PortfolioModel.ToLowerInvariant()} with a {InvestmentScope} investment universe.",
-            $"The portfolio total is modeled at {FormatInr(TotalValue)}.",
-            $"The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.",
-            $"The maximum stock weight setting is {StockCapPct.ToString("0")}%.",
-            $"The maximum sector weight setting is {MaxSectorPct.ToString("0")}.",
-            $"The user's selected income-tax slab is {ApplicableTaxRate}.",
-            $"{StcgHoldings.Count} holding(s) are in the STCG bucket.",
-            $"{NearLtcgHoldings.Count} holding(s) need attention near the LTCG boundary.",
-            "Prioritize concentration, diversification, and tax outcomes as separate review items.",
-            "Treat every recommendation as educational and verify it with a qualified professional."
-        ],
-        "Rebalance" => [
-            $"{RebalanceHeadline} are above the selected {StockCapPct.ToString("0")}% stock limit.",
-            "Prioritize trimming the largest concentration before adding new positions.",
-            "Recheck sector limits after each proposed reduction.",
-            "Avoid increasing exposure to any stock already near the concentration cap.",
-            "Phase large trims into smaller, tax-aware transactions.",
-            $"Confirm the revised weights against the {InvestmentScope} universe.",
-            "Preserve portfolio liquidity for planned additional investments.",
-            "Review transaction costs before acting on small weighting differences.",
-            $"Validate each change against the {PortfolioModel.ToLowerInvariant()} allocation model.",
-            "Document final target weights and the reason for every rebalance."
-        ],
-        "Investments" => [
-            $"Screen additional ideas only within {InvestmentScope}.",
-            $"Match the portfolio's {PortfolioModel.ToLowerInvariant()} allocation objective.",
-            "Compare candidate valuations before suggesting incremental purchases.",
-            "Favor diversification across sectors and avoid duplicate exposures.",
-            "Check whether a candidate would exceed the stock concentration limit.",
-            $"Use the {StockCapPct.ToString("0")}% stock cap as the maximum weight guardrail.",
-            "Prefer staged investments rather than a single concentrated entry.",
-            "Review liquidity and trading volume for shortlisted companies.",
-            "Exclude candidates that conflict with the current allowlisted holdings policy.",
-            "Present any proposal as educational, with no guaranteed return claim."
-        ],
-        "Ltcg" => [
-            $"{StcgHoldings.Count} holding(s) are currently within the STCG bucket.",
-            $"{Holdings.Count - StcgHoldings.Count} holding(s) are currently in the LTCG bucket.",
-            $"{NearLtcgHoldings.Count} holding(s) are within 30 days of the 365-day boundary.",
-            "Verify each buy date before calculating realized gains or losses.",
-            $"Apply the user's selected {ApplicableTaxRate} when modeling estimated liability.",
-            "Consider tax-loss harvesting separately from investment-quality decisions.",
-            "Do not sell solely for tax reasons if the position conflicts with strategy.",
-            "Estimate both STCG and LTCG outcomes for near-boundary holdings.",
-            "Review any proposed sale against the stock and sector concentration limits.",
-            "Seek a qualified tax professional for transaction-specific advice."
-        ],
-        _ => [
-            $"The portfolio contains {Holdings.Count} holdings with a total modeled value of {FormatInr(TotalValue)}.",
-            $"The largest position is {LargestPosition.Ticker} at {LargestPosition.Pct.ToString("0.0")}%.",
-            $"The selected investment scope is {InvestmentScope}.",
-            $"The preferred model is {PortfolioModel.ToLowerInvariant()}.",
-            $"The stock concentration guardrail is {StockCapPct.ToString("0")}%.",
-            $"The selected income-tax slab is {ApplicableTaxRate}.",
-            $"{StcgHoldings.Count} holding(s) are classified as STCG.",
-            $"{NearLtcgHoldings.Count} holding(s) are approaching the LTCG boundary.",
-            "Sector and individual stock weights should be reviewed together.",
-            "All conclusions remain educational and require independent verification."
-        ]
+        "Cio" => LatestReview?.CioSummary.Points.ToList() ?? ["Run the portfolio review to generate the CIO summary."],
+        "Rebalance" => LatestReview?.Rebalance.Points.ToList() ?? ["Run the portfolio review to generate rebalance suggestions."],
+        "Investments" => LatestReview?.AdditionalInvestments.Points.ToList() ?? ["Run the portfolio review to generate additional-investment suggestions."],
+        "Ltcg" => LatestReview?.LtcgReview.Points.ToList() ?? ["Run the portfolio review to generate the LTCG review."],
+        _ => LatestReview?.PortfolioReview.Points.ToList() ?? ["Run the portfolio review to generate the portfolio brief."]
     };
 
     private string RebalanceHeadline => TotalValue == 0m
@@ -744,13 +691,21 @@
         GuardrailStatus = "Idle";
         StateHasChanged();
 
-        await Task.Delay(350);
-        await Task.Delay(450);
-        await Task.Delay(350);
-        await Task.Delay(300);
-        GuardrailStatus = "Running";
-        StateHasChanged();
-        await Task.Delay(450);
+        var request = new PortfolioReviewRequest(
+            Holdings.Select(h => new PortfolioHolding(
+                h.Ticker,
+                h.Sector,
+                h.Quantity,
+                h.AvgBuyPrice,
+                h.CurrentPrice,
+                h.BuyDate)).ToList(),
+            StockCapPct,
+            MaxSectorPct,
+            PortfolioModel,
+            InvestmentScope,
+            ApplicableTaxRate);
+
+        LatestReview = await PortfolioReviewOrchestrator.RunAsync(request);
         GuardrailStatus = "Completed";
         IsRunning = false;
     }
