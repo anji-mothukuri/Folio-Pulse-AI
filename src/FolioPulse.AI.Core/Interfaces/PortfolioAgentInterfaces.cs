@@ -33,3 +33,16 @@ public interface IPortfolioCalculator
 
     string FormatInr(decimal value);
 }
+
+public interface IAgentChatService
+{
+    bool IsConfigured { get; }
+
+    Task<IReadOnlyList<string>> GeneratePointsAsync(
+        string agentName,
+        string roleInstruction,
+        string verifiedFactsJson,
+        int expectedPointCount,
+        IReadOnlyList<string> deterministicFallback,
+        CancellationToken cancellationToken = default);
+}

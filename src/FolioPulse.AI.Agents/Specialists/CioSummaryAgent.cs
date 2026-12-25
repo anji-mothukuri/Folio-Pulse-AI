@@ -1,24 +1,34 @@
 using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Core.Services;
+using FolioPulse.AI.Agents.Services;
 
 namespace FolioPulse.AI.Agents.Specialists;
 
 public sealed class CioSummaryAgent : ICioSummaryAgent
 {
     private readonly IPortfolioCalculator _calculator;
+    private readonly IAgentChatService _chatService;
 
     public CioSummaryAgent()
-        : this(new PortfolioCalculator())
+        : this(new PortfolioCalculator(), new DeterministicAgentChatService())
     {
     }
 
     public CioSummaryAgent(IPortfolioCalculator calculator)
+        : this(calculator, new DeterministicAgentChatService())
     {
-        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
     }
 
-    public Task<AgentTabOutput> ConsolidateAsync(
+    public CioSummaryAgent(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
+    {
+        _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+        _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
+    }
+
+    public async Task<AgentTabOutput> ConsolidateAsync(
         PortfolioReviewRequest request,
         IReadOnlyList<AgentTabOutput> specialistOutputs,
         CancellationToken cancellationToken = default)
@@ -53,6 +63,18 @@ public sealed class CioSummaryAgent : ICioSummaryAgent
             "Escalate material tax or compliance decisions to a qualified professional.",
             "Treat the complete summary as educational and not investment advice."
         ];
-        return Task.FromResult(new AgentTabOutput("CioSummary", points));
+        var generated = await _chatService.GeneratePointsAsync(
+            "CIO Summary Agent",
+            "Consolidate and review only the supplied specialist findings and verified Core facts. Resolve conflicts conservatively. Do not calculate or invent values.",
+            GroundingFacts.Serialize(new
+            {
+                request,
+                analysis,
+                specialistOutputs
+            }),
+            20,
+            points,
+            cancellationToken);
+        return new AgentTabOutput("CioSummary", generated);
     }
 }

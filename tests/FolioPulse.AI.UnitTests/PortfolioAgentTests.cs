@@ -2,6 +2,7 @@ using FolioPulse.AI.Agents.Orchestration;
 using FolioPulse.AI.Agents.Specialists;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Core.Services;
+using FolioPulse.AI.Core.Interfaces;
 using Xunit;
 
 namespace FolioPulse.AI.UnitTests;
@@ -72,6 +73,22 @@ public sealed class PortfolioAgentTests
         Assert.Equal(1, result.NearLtcgCount);
     }
 
+    [Fact]
+    public async Task SpecialistUsesInjectedChatServiceForTabOutput()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var request = CreateRequest(today);
+        var agent = new RebalanceAgent(
+            new PortfolioCalculator(),
+            new MockAgentChatService());
+
+        var result = await agent.AnalyzeAsync(request);
+
+        Assert.Equal("Rebalance", result.TabName);
+        Assert.Equal(10, result.Points.Count);
+        Assert.Contains("Mocked model finding", result.Points[0]);
+    }
+
     private static PortfolioReviewRequest CreateRequest(
         DateOnly buyDate,
         decimal maxStockWeightPct = 15m)
@@ -87,5 +104,28 @@ public sealed class PortfolioAgentTests
             "Equity heavy",
             "Nifty 100",
             "Nil tax slab");
+    }
+}
+
+public sealed class MockAgentChatService : IAgentChatService
+{
+    public bool IsConfigured => true;
+
+    public Task<IReadOnlyList<string>> GeneratePointsAsync(
+        string agentName,
+        string roleInstruction,
+        string verifiedFactsJson,
+        int expectedPointCount,
+        IReadOnlyList<string> deterministicFallback,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var points = Enumerable.Range(1, expectedPointCount)
+            .Select(index =>
+                index == 1
+                    ? $"Mocked model finding for {agentName}"
+                    : $"Mocked grounded point {index}")
+            .ToList();
+        return Task.FromResult<IReadOnlyList<string>>(points);
     }
 }

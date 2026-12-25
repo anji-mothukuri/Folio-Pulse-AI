@@ -20,6 +20,17 @@ all specialist findings into exactly 20 points.
 
 The application uses typed `PortfolioReviewRequest` and `PortfolioReviewResult` contracts.
 
+For a plain-text explanation of the solution structure and request-to-tab data
+flow, see [docs/code-and-data-flow.txt](./docs/code-and-data-flow.txt).
+
+## AI model configuration
+
+Microsoft.Extensions.AI is integrated in the Agents project. AI generation is
+disabled by default, so the application runs with deterministic fallback output.
+
+Set `AI:Enabled=true` and `OPENAI_API_KEY` to enable model-generated tab prose.
+Set `AI:Model` to the provider model name. Do not commit API keys.
+
 The app listens on port `5058`. In Codespaces or a dev container, open the **Ports**
 tab in VS Code, set port `5058` to **Public** or **Private**, and open its forwarded
 address. You can also verify the local endpoint from the terminal:

@@ -7,4 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../FolioPulse.AI.Core/FolioPulse.AI.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI" Version="11.1.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,273 @@
+FolioPulse.AI Code and Data Flow
+================================
+
+Purpose
+-------
+FolioPulse.AI is a Blazor-based Indian portfolio intelligence demo. It combines
+deterministic calculations in FolioPulse.AI.Core with tab-specific specialist
+agents in FolioPulse.AI.Agents. The UI project presents the verified facts and
+agent findings; it does not perform tax or portfolio calculations.
+
+High-Level Flow
+---------------
+
+1. The user opens src/FolioPulse.AI.Web/Components/Pages/Home.razor.
+2. The user supplies portfolio input by:
+   - Using the portfolio setup dropdowns.
+   - Editing the holdings grid.
+   - Uploading a broker CSV.
+3. The user selects Run desk review.
+4. Home.razor creates a PortfolioReviewRequest.
+5. Blazor resolves IPortfolioReviewOrchestrator through dependency injection.
+6. PortfolioReviewOrchestrator validates the request and starts four specialist
+   agents concurrently with Task.WhenAll.
+7. The four specialist outputs are returned as typed AgentTabOutput objects.
+8. CioSummaryAgent receives all four specialist outputs and creates 20 points.
+9. PortfolioReviewResult is stored in the Blazor page and shown in the selected
+   output tab.
+
+Portfolio Input Contracts
+-------------------------
+
+PortfolioHolding contains:
+- Ticker
+- Sector
+- Quantity
+- Average buy price
+- Current price
+- Buy date
+
+PortfolioReviewRequest contains:
+- Holdings
+- Max stock weight percentage
+- Max sector weight percentage
+- Portfolio model
+- Investment scope
+- Income-tax slab
+
+The request is defined in:
+src/FolioPulse.AI.Core/Models/PortfolioModels.cs
+
+Request Validation
+------------------
+
+PortfolioReviewRequestValidator checks:
+- At least one holding exists.
+- Every holding has a ticker and sector.
+- Quantity is positive.
+- Average and current prices are not negative.
+- Stock weight is in the valid 5%-30% range.
+- Sector weight is in the valid 15%-40% range.
+- An investment scope is present.
+
+Implementation:
+src/FolioPulse.AI.Core/Services/PortfolioReviewRequestValidator.cs
+
+Deterministic Core Engine
+-------------------------
+
+PortfolioCalculator implements IPortfolioCalculator. It calculates:
+- Total market value.
+- Harvestable unrealized loss.
+- Largest portfolio position.
+- Individual holding market values and weights.
+- Individual stock TRIM/HOLD status against the stock cap.
+- Sector market values and weights.
+- Sector over-limit status against the sector cap.
+- STCG/LTCG status using 365 holding days.
+- Near-LTCG holdings within 30 days of the 365-day boundary.
+
+Core result types are:
+- DeterministicAnalysisResult
+- HoldingAnalysis
+- SectorAnalysis
+- StockConcentrationAnalysis
+
+Implementation:
+src/FolioPulse.AI.Core/Services/PortfolioCalculator.cs
+
+Project Responsibilities
+------------------------
+
+FolioPulse.AI.Core
+- Domain records.
+- Agent interfaces.
+- Portfolio validation.
+- Deterministic calculations.
+- INR formatting.
+- No Blazor or external AI dependency.
+
+FolioPulse.AI.Agents
+- Portfolio Review specialist.
+- Rebalance specialist.
+- Additional Investment specialist.
+- LTCG Review specialist.
+- CIO Summary specialist.
+- Parallel specialist orchestration.
+- No direct UI state or HTML dependency.
+
+FolioPulse.AI.Web
+- Blazor input forms.
+- Holdings grid and CSV parsing.
+- Dependency-injection registration.
+- Agent output tab navigation.
+- KPI, sector, stock-weight, and CIO UI rendering.
+- Copy, error, and cancellation presentation.
+
+Specialist Agents
+-----------------
+
+PortfolioReviewAgent
+- Calls the Core calculator.
+- Reports value, largest position, model, scope, tax bucket counts, caps,
+  and sector over-limit count.
+- Maps to the Portfolio review tab.
+
+RebalanceAgent
+- Calls the Core calculator.
+- Reads the deterministic StockConcentrationAnalysis list.
+- Reports over-cap holdings and staged concentration-reduction guidance.
+- Maps to the Rebalance suggestions tab.
+
+AdditionalInvestmentAgent
+- Calls the Core calculator.
+- Uses the selected investment scope and portfolio model.
+- Reports diversification and cap-aware investment guidance.
+- Maps to the Additional investments tab.
+
+LtcgReviewAgent
+- Calls the Core calculator.
+- Uses STCG/LTCG and NearLtcgCount from the deterministic result.
+- Reports 365-day status and 30-day near-boundary findings.
+- Maps to the LTCG review tab.
+
+Agent implementations:
+src/FolioPulse.AI.Agents/Specialists/PortfolioSpecialistAgents.cs
+
+CIO Summary Agent
+-----------------
+
+CioSummaryAgent receives the PortfolioReviewRequest and:
+- Portfolio Review output.
+- Rebalance output.
+- Additional Investment output.
+- LTCG Review output.
+
+It calls the Core calculator for independent verification of the portfolio total,
+largest holding, and concentration facts. It then builds exactly 20 points by
+consolidating and reviewing the specialist findings.
+
+The CIO tab is backed by AgentTabOutput with TabName "CioSummary".
+
+Implementation:
+src/FolioPulse.AI.Agents/Specialists/CioSummaryAgent.cs
+
+Parallel Orchestration
+----------------------
+
+PortfolioReviewOrchestrator:
+1. Validates cancellation and request data.
+2. Calls all four IPortfolioTabAgent implementations concurrently.
+3. Awaits all tasks with Task.WhenAll.
+4. Selects each result by its TabName.
+5. Calls CioSummaryAgent.
+6. Returns PortfolioReviewResult.
+
+This is the key concurrency boundary:
+
+Task[] from Portfolio Review, Rebalance, Additional Investment, and LTCG Review
+    -> await Task.WhenAll
+    -> Specialist AgentTabOutput collection
+    -> CIO Summary Agent
+    -> PortfolioReviewResult
+
+Implementation:
+src/FolioPulse.AI.Agents/Orchestration/PortfolioReviewOrchestrator.cs
+
+Blazor Integration
+------------------
+
+Program.cs registers:
+- IPortfolioReviewOrchestrator -> PortfolioReviewOrchestrator
+- IPortfolioCalculator -> PortfolioCalculator
+
+Home.razor converts UI holdings into PortfolioHolding records, creates
+PortfolioReviewRequest, calls the orchestrator, and stores PortfolioReviewResult
+in LatestReview.
+
+The five output tabs read the matching result:
+- PortfolioReview
+- Rebalance
+- AdditionalInvestments
+- LtcgReview
+- CioSummary
+
+The sector and individual-stock graphs currently use UI projection logic. The
+tab outputs and Core facts are the source of portfolio decisions; future graph
+projections should be moved into or supported by Core deterministic models.
+
+Microsoft.Extensions.AI Integration
+-----------------------------------
+
+The Agents project references Microsoft.Extensions.AI and
+Microsoft.Extensions.AI.OpenAI. The runtime provider is registered as an
+IChatClient and wrapped by GroundedAgentChatService.
+
+The chat client is used only to turn verified facts into tab-specific prose.
+The Core project remains responsible for calculations and AgentChatService
+fallback output remains available if no model is configured or the provider
+fails.
+
+Default runtime behavior:
+- AI:Enabled is false.
+- No OPENAI_API_KEY is required for deterministic operation.
+- All specialist and CIO points come from deterministic fallback templates.
+
+To enable an OpenAI-compatible chat model:
+1. Set AI:Enabled to true.
+2. Set OPENAI_API_KEY in the environment or AI:ApiKey in secure local config.
+3. Set AI:Model to the provider model name.
+4. Restart the app.
+
+Never put a real API key in appsettings.json or source control. Use environment
+variables or a local secrets provider.
+
+Error and Cancellation Behavior
+------------------------------
+
+The UI:
+- Prevents review execution when no holdings exist.
+- Sets a running state before orchestration.
+- Clears stale results and previous errors.
+- Displays argument validation failures.
+- Displays cancellation separately.
+- Displays a generic agent failure when the specialist or CIO process throws.
+- Records the review result only after all specialist work and CIO synthesis
+  complete.
+
+Agent and Guardrail Limitations
+------------------------------
+
+The current agents produce structured, deterministic text. They are not external
+LLM chat-agent implementations yet. Before enabling Microsoft.Extensions.AI chat
+clients:
+- Inject an IChatClient abstraction.
+- Pass only a verified DeterministicAnalysisResult to prompts.
+- Add output guards and ticker allowlists.
+- Reject leverage, margin, and naked-option recommendations.
+- Use bounded retries for guardrail failures.
+- Preserve educational disclaimer language.
+
+Testing
+-------
+
+The UnitTests project contains focused Core/agent tests for:
+- Parallel result shape.
+- Dedicated tab names.
+- CIO summary count of exactly 20 points.
+- LTCG near-boundary behavior.
+- 364/365-day tax boundary behavior.
+- Rebalance stock-concentration behavior.
+
+Implementation:
+tests/FolioPulse.AI.UnitTests/PortfolioAgentTests.cs

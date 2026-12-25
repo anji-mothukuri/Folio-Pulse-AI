@@ -1,26 +1,36 @@
 using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Core.Services;
+using FolioPulse.AI.Agents.Services;
 
 namespace FolioPulse.AI.Agents.Specialists;
 
 public sealed class PortfolioReviewAgent : IPortfolioTabAgent
 {
     private readonly IPortfolioCalculator _calculator;
+    private readonly IAgentChatService _chatService;
 
     public PortfolioReviewAgent()
-        : this(new PortfolioCalculator())
+        : this(new PortfolioCalculator(), new DeterministicAgentChatService())
     {
     }
 
     public PortfolioReviewAgent(IPortfolioCalculator calculator)
+        : this(calculator, new DeterministicAgentChatService())
+    {
+    }
+
+    public PortfolioReviewAgent(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
     {
         _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+        _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
     }
 
     public string TabName => "PortfolioReview";
 
-    public Task<AgentTabOutput> AnalyzeAsync(
+    public async Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -38,10 +48,16 @@ public sealed class PortfolioReviewAgent : IPortfolioTabAgent
             $"The selected income-tax slab is {request.IncomeTaxSlab}.",
             $"The maximum stock weight is {request.MaxStockWeightPct.ToString("0")}%.",
             $"The maximum sector weight is {request.MaxSectorWeightPct.ToString("0")}%.",
-            $"{analysis.Sectors.Count(s => s.IsOverLimit)} sector(s) exceed the selected sector-weight limit.",
-            "All conclusions are educational and require independent verification."
+            $"{analysis.Sectors.Count(s => s.IsOverLimit)} sector(s) exceed the selected sector-weight limit."
         ];
-        return Task.FromResult(new AgentTabOutput(TabName, points));
+        var generated = await _chatService.GeneratePointsAsync(
+            "Portfolio Review Agent",
+            "Write a concise factual portfolio review. Do not recommend protected or external holdings.",
+            GroundingFacts.Serialize(new { request, analysis }),
+            10,
+            points,
+            cancellationToken);
+        return new AgentTabOutput(TabName, generated);
     }
 
     internal static (string Ticker, decimal Weight) Largest(PortfolioReviewRequest request)
@@ -85,20 +101,29 @@ public sealed class PortfolioReviewAgent : IPortfolioTabAgent
 public sealed class RebalanceAgent : IPortfolioTabAgent
 {
     private readonly IPortfolioCalculator _calculator;
+    private readonly IAgentChatService _chatService;
 
     public RebalanceAgent()
-        : this(new PortfolioCalculator())
+        : this(new PortfolioCalculator(), new DeterministicAgentChatService())
     {
     }
 
     public RebalanceAgent(IPortfolioCalculator calculator)
+        : this(calculator, new DeterministicAgentChatService())
+    {
+    }
+
+    public RebalanceAgent(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
     {
         _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+        _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
     }
 
     public string TabName => "Rebalance";
 
-    public Task<AgentTabOutput> AnalyzeAsync(
+    public async Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -119,27 +144,43 @@ public sealed class RebalanceAgent : IPortfolioTabAgent
             $"Validate changes against the {request.PortfolioModel.ToLowerInvariant()} allocation model.",
             "Document the target weight and reason for every rebalance."
         ];
-        return Task.FromResult(new AgentTabOutput(TabName, points));
+        var generated = await _chatService.GeneratePointsAsync(
+            "Rebalance Agent",
+            "Write only concentration-aware rebalance findings. Do not recommend leverage, margin, naked options, or a ticker outside the verified scope.",
+            GroundingFacts.Serialize(new { request, analysis }),
+            10,
+            points,
+            cancellationToken);
+        return new AgentTabOutput(TabName, generated);
     }
 }
 
 public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
 {
     private readonly IPortfolioCalculator _calculator;
+    private readonly IAgentChatService _chatService;
 
     public AdditionalInvestmentAgent()
-        : this(new PortfolioCalculator())
+        : this(new PortfolioCalculator(), new DeterministicAgentChatService())
     {
     }
 
     public AdditionalInvestmentAgent(IPortfolioCalculator calculator)
+        : this(calculator, new DeterministicAgentChatService())
+    {
+    }
+
+    public AdditionalInvestmentAgent(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
     {
         _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+        _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
     }
 
     public string TabName => "AdditionalInvestments";
 
-    public Task<AgentTabOutput> AnalyzeAsync(
+    public async Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -153,33 +194,48 @@ public sealed class AdditionalInvestmentAgent : IPortfolioTabAgent
             "Favor diversification across sectors and avoid duplicate exposures.",
             "Check whether a candidate would exceed the stock concentration limit.",
             $"Use the {request.MaxStockWeightPct.ToString("0")}% stock cap as a guardrail.",
-            $"Keep sector allocations below the {request.MaxSectorWeightPct.ToString("0")}% limit.",
-            $"{analysis.Sectors.Count(s => s.IsOverLimit)} existing sector(s) already require correction.",
+            $"Keep sector allocations below the {request.MaxSectorWeightPct.ToString("0")}%; {analysis.Sectors.Count(s => s.IsOverLimit)} sector(s) currently require correction.",
             "Prefer staged investments rather than one concentrated entry.",
             "Review liquidity and trading volume for shortlisted companies.",
             "Present proposals as educational and do not guarantee returns."
         ];
-        return Task.FromResult(new AgentTabOutput(TabName, points));
+        var generated = await _chatService.GeneratePointsAsync(
+            "Additional Investment Agent",
+            "Write investment-scope and concentration findings only. Do not invent holdings or market prices outside the supplied index scope.",
+            GroundingFacts.Serialize(new { request, analysis }),
+            10,
+            points,
+            cancellationToken);
+        return new AgentTabOutput(TabName, generated);
     }
 }
 
 public sealed class LtcgReviewAgent : IPortfolioTabAgent
 {
     private readonly IPortfolioCalculator _calculator;
+    private readonly IAgentChatService _chatService;
 
     public LtcgReviewAgent()
-        : this(new PortfolioCalculator())
+        : this(new PortfolioCalculator(), new DeterministicAgentChatService())
     {
     }
 
     public LtcgReviewAgent(IPortfolioCalculator calculator)
+        : this(calculator, new DeterministicAgentChatService())
+    {
+    }
+
+    public LtcgReviewAgent(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
     {
         _calculator = calculator ?? throw new ArgumentNullException(nameof(calculator));
+        _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
     }
 
     public string TabName => "LtcgReview";
 
-    public Task<AgentTabOutput> AnalyzeAsync(
+    public async Task<AgentTabOutput> AnalyzeAsync(
         PortfolioReviewRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -199,6 +255,13 @@ public sealed class LtcgReviewAgent : IPortfolioTabAgent
             "Review proposed sales against stock and sector concentration limits.",
             "Seek a qualified tax professional for transaction-specific advice."
         ];
-        return Task.FromResult(new AgentTabOutput(TabName, points));
+        var generated = await _chatService.GeneratePointsAsync(
+            "LTCG Review Agent",
+            "Write tax-bucket and holding-period findings using only the verified 365-day rule and 30-day near-boundary facts.",
+            GroundingFacts.Serialize(new { request, analysis }),
+            10,
+            points,
+            cancellationToken);
+        return new AgentTabOutput(TabName, generated);
     }
 }

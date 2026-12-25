@@ -2,6 +2,7 @@ using FolioPulse.AI.Core.Interfaces;
 using FolioPulse.AI.Core.Models;
 using FolioPulse.AI.Agents.Specialists;
 using FolioPulse.AI.Core.Services;
+using FolioPulse.AI.Agents.Services;
 
 namespace FolioPulse.AI.Agents.Orchestration;
 
@@ -27,14 +28,31 @@ public sealed class PortfolioReviewOrchestrator : IPortfolioReviewOrchestrator
         : this(
             new IPortfolioTabAgent[]
             {
-                new PortfolioReviewAgent(calculator),
-                new RebalanceAgent(calculator),
-                new AdditionalInvestmentAgent(calculator),
-                new LtcgReviewAgent(calculator)
+                new PortfolioReviewAgent(calculator, new DeterministicAgentChatService()),
+                new RebalanceAgent(calculator, new DeterministicAgentChatService()),
+                new AdditionalInvestmentAgent(calculator, new DeterministicAgentChatService()),
+                new LtcgReviewAgent(calculator, new DeterministicAgentChatService())
             },
-            new CioSummaryAgent(calculator))
+            new CioSummaryAgent(calculator, new DeterministicAgentChatService()))
     {
         ArgumentNullException.ThrowIfNull(calculator);
+    }
+
+    public PortfolioReviewOrchestrator(
+        IPortfolioCalculator calculator,
+        IAgentChatService chatService)
+        : this(
+            new IPortfolioTabAgent[]
+            {
+                new PortfolioReviewAgent(calculator, chatService),
+                new RebalanceAgent(calculator, chatService),
+                new AdditionalInvestmentAgent(calculator, chatService),
+                new LtcgReviewAgent(calculator, chatService)
+            },
+            new CioSummaryAgent(calculator, chatService))
+    {
+        ArgumentNullException.ThrowIfNull(calculator);
+        ArgumentNullException.ThrowIfNull(chatService);
     }
 
     public PortfolioReviewOrchestrator(
